@@ -207,13 +207,13 @@ export class SlideGestureController {
         usedListIdx.add(firstIdx);
       }
 
-      // 3) Require 3-finger confirmation (index + middle + pinky, excluding thumb & ring) for Hand #2
+      // 3) Require 3-finger confirmation (index + middle + ring, excluding thumb & pinky) for Hand #2
       if (this.lockedHands.length === 1) {
         let cand2 = -1;
         for (const cand of ownerHandCandidates) {
           if (usedListIdx.has(cand.idx)) continue;
           const p2 = classify(list[cand.idx], this.profile);
-          if (p2 === THREE_PINKY) {
+          if (p2 === THREE) {
             cand2 = cand.idx;
             break;
           }
