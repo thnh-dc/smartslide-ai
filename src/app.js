@@ -65,11 +65,14 @@ const gestures = new SlideGestureController();
 const faceAuth = new FaceAuthEngine();
 const channel = new BroadcastChannel('smartslide-hdmi-sync');
 
-// Face ID live verification state
-const FACE_VERIFY_THRESHOLD = 65; // >= 65% bypasses 3-finger confirmation
+// Face ID live verification + tracking lock state
+const FACE_VERIFY_THRESHOLD = 65; // >= 65% locks the verified face until they leave the frame
+const FACE_LOST_GRACE_S = 1.0;    // unlock if locked face disappears from webcam for > 1s
 let faceScorePct = 0;
 let faceVerified = false;
-let faceLastVerifiedAt = 0;
+let faceLocked = false;
+let lockedFaceRawBox = null;      // unmirrored YuNet box of the locked owner face
+let faceLockedLostSince = null;
 let faceLastCheckAt = 0;
 let faceCheckBusy = false;
 let lastFacesInfo = []; // [{ box, scorePct, verified, label }]
@@ -599,47 +602,100 @@ function runTrackingLoop() {
     if (gestureEnabled) {
       const t = performance.now() / 1000;
 
-      // Periodic Face ID verification (~every 500ms) when user has registered face data
+      // Periodic Face ID check:
+      // - When NOT locked: run YuNet + SFace to find & verify owner (>= 65%), then LOCK onto that face.
+      // - When LOCKED: ONLY run lightweight YuNet tracking on the locked face (NO SFace on other people!)
+      //   until the locked person leaves the webcam frame (> 1.0s).
       if (currentUser?.hasFaceData && currentUser.faceDescriptors?.length) {
+        const checkInterval = faceLocked ? 0.25 : 0.45;
         if (!faceAuth.ready && !faceAuth.loading) {
           faceAuth.init((st) => {
             if (st && el('face-id-pill')) el('face-id-pill').textContent = st;
           }).catch((e) => console.warn('FaceAuth init error:', e));
-        } else if (faceAuth.ready && !faceCheckBusy && t - faceLastCheckAt >= 0.5) {
+        } else if (faceAuth.ready && !faceCheckBusy && t - faceLastCheckAt >= checkInterval) {
           faceLastCheckAt = t;
           faceCheckBusy = true;
           (async () => {
             try {
+              const nowS = performance.now() / 1000;
               const boxes = await faceAuth.detectFaces(videoEl, 4);
-              const results = [];
-              let bestOwner = null;
-              let bestScore = 0;
 
-              for (const box of boxes) {
-                const emb = await faceAuth.extractEmbedding(videoEl, box);
-                const pct = faceAuth.matchScorePct(emb, currentUser.faceDescriptors);
-                const isMatch = pct >= FACE_VERIFY_THRESHOLD;
-                const entry = { box, scorePct: pct, verified: isMatch, label: currentUser?.fullName || 'CHỦ TK' };
-                results.push(entry);
-                if (pct > bestScore) bestScore = pct;
-                if (isMatch && (!bestOwner || pct > bestOwner.scorePct)) bestOwner = entry;
-              }
+              if (faceLocked && lockedFaceRawBox) {
+                // Track locked face by nearest center distance (no SFace needed!)
+                const lcx = lockedFaceRawBox.x + lockedFaceRawBox.w * 0.5;
+                const lcy = lockedFaceRawBox.y + lockedFaceRawBox.h * 0.5;
+                let matchIdx = -1;
+                let minD = 0.28;
+                for (let i = 0; i < boxes.length; i++) {
+                  const b = boxes[i];
+                  const d = Math.hypot((b.x + b.w * 0.5) - lcx, (b.y + b.h * 0.5) - lcy);
+                  if (d < minD) { minD = d; matchIdx = i; }
+                }
 
-              // Only the highest-scoring >=65% face is treated as the owner
-              for (const r of results) {
-                if (r !== bestOwner) r.verified = false;
-              }
+                if (matchIdx !== -1) {
+                  lockedFaceRawBox = boxes[matchIdx];
+                  faceLockedLostSince = null;
+                  faceVerified = true;
+                  lastFacesInfo = boxes.map((b, i) => ({
+                    box: b,
+                    scorePct: i === matchIdx ? faceScorePct : 0,
+                    verified: i === matchIdx,
+                    label: i === matchIdx ? (currentUser?.fullName || 'CHỦ TK') : 'Người khác',
+                  }));
+                  const ob = lockedFaceRawBox;
+                  lastOwnerMirroredBox = { x: 1 - (ob.x + ob.w), y: ob.y, w: ob.w, h: ob.h };
+                  lastOtherMirroredBoxes = boxes
+                    .filter((_, i) => i !== matchIdx)
+                    .map((b) => ({ x: 1 - (b.x + b.w), y: b.y, w: b.w, h: b.h }));
+                } else {
+                  if (faceLockedLostSince === null) faceLockedLostSince = nowS;
+                  if (nowS - faceLockedLostSince >= FACE_LOST_GRACE_S) {
+                    // Verified owner left the frame -> unlock & require re-verification
+                    faceLocked = false;
+                    faceVerified = false;
+                    lockedFaceRawBox = null;
+                    faceLockedLostSince = null;
+                    faceScorePct = 0;
+                    lastFacesInfo = [];
+                    lastOwnerMirroredBox = null;
+                    lastOtherMirroredBoxes = [];
+                  }
+                }
+              } else {
+                // Not locked yet: run SFace to identify owner (>= 65%)
+                const results = [];
+                let bestOwner = null;
+                let bestScore = 0;
+                for (const box of boxes) {
+                  const emb = await faceAuth.extractEmbedding(videoEl, box);
+                  const pct = faceAuth.matchScorePct(emb, currentUser.faceDescriptors);
+                  const isMatch = pct >= FACE_VERIFY_THRESHOLD;
+                  const entry = { box, scorePct: pct, verified: isMatch, label: currentUser?.fullName || 'CHỦ TK' };
+                  results.push(entry);
+                  if (pct > bestScore) bestScore = pct;
+                  if (isMatch && (!bestOwner || pct > bestOwner.scorePct)) bestOwner = entry;
+                }
+                for (const r of results) {
+                  if (r !== bestOwner) r.verified = false;
+                }
 
-              lastFacesInfo = results;
-              faceScorePct = bestOwner ? bestOwner.scorePct : bestScore;
-              if (bestOwner) {
-                faceLastVerifiedAt = performance.now() / 1000;
-                const b = bestOwner.box;
-                lastOwnerMirroredBox = { x: 1 - (b.x + b.w), y: b.y, w: b.w, h: b.h };
+                lastFacesInfo = results;
+                faceScorePct = bestOwner ? bestOwner.scorePct : bestScore;
+                if (bestOwner) {
+                  faceLocked = true;
+                  faceVerified = true;
+                  lockedFaceRawBox = bestOwner.box;
+                  faceLockedLostSince = null;
+                  const b = bestOwner.box;
+                  lastOwnerMirroredBox = { x: 1 - (b.x + b.w), y: b.y, w: b.w, h: b.h };
+                } else {
+                  faceVerified = false;
+                  lastOwnerMirroredBox = null;
+                }
+                lastOtherMirroredBoxes = results
+                  .filter((r) => !r.verified)
+                  .map((r) => ({ x: 1 - (r.box.x + r.box.w), y: r.box.y, w: r.box.w, h: r.box.h }));
               }
-              lastOtherMirroredBoxes = results
-                .filter((r) => !r.verified)
-                .map((r) => ({ x: 1 - (r.box.x + r.box.w), y: r.box.y, w: r.box.w, h: r.box.h }));
             } catch {
               // ignore single frame error
             } finally {
@@ -648,17 +704,17 @@ function runTrackingLoop() {
           })();
         }
 
-        // Maintain verified state with 2.0s grace window for brief head turns
-        faceVerified = (t - faceLastVerifiedAt) <= 2.0 && faceLastVerifiedAt > 0;
         const pill = el('face-id-pill');
         if (pill && faceAuth.ready) {
           pill.classList.toggle('verified', faceVerified);
           pill.textContent = faceVerified
-            ? `Face ID: ${faceScorePct}% (Đã xác thực)`
+            ? `Face ID: ${faceScorePct}% (Đã khóa gương mặt)`
             : `Face ID: ${faceScorePct}% (< 65%)`;
         }
       } else {
         faceVerified = false;
+        faceLocked = false;
+        lockedFaceRawBox = null;
         lastFacesInfo = [];
         lastOwnerMirroredBox = null;
         lastOtherMirroredBoxes = [];
@@ -1172,8 +1228,10 @@ el('btn-face-delete')?.addEventListener('click', async () => {
     currentUser = data.user;
     if (el('sp-face-pw')) el('sp-face-pw').value = '';
     faceVerified = false;
+    faceLocked = false;
+    lockedFaceRawBox = null;
+    faceLockedLostSince = null;
     faceScorePct = 0;
-    faceLastVerifiedAt = 0;
     lastFacesInfo = [];
     lastOwnerMirroredBox = null;
     lastOtherMirroredBoxes = [];

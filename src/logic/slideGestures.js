@@ -10,6 +10,7 @@
 import {
   classify,
   openness,
+  handScale,
   GESTURE_PROFILES,
   PoseDebouncer,
   SnapDetector,
@@ -446,12 +447,14 @@ export class SlideGestureController {
       return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'snap', holdProgress: 0, confirmedIndices, armingIndex };
     }
 
-    // Open / relaxed hand -> Swipe Left (Next) / Swipe Right (Prev)
-    const handOpen = openness(lm, this.profile) >= 0.52 || rawPose === OPEN;
-    if (handOpen && rawPose !== THREE) {
+    // Open / relaxed hand -> Scale-adaptive Swipe Left (Next) / Swipe Right (Prev)
+    // Adapts distance & speed thresholds to handScale(lm) so swiping works smoothly both near AND far from webcam!
+    const handOpen = openness(lm, this.profile) >= 0.44 || rawPose === OPEN;
+    if (handOpen && rawPose !== THREE && rawPose !== FOUR) {
       const cx = centers[primaryIdx][0];
+      const scale = handScale(lm);
       this._xHist.push({ x: cx, t });
-      while (this._xHist.length && t - this._xHist[0].t > 0.38) this._xHist.shift();
+      while (this._xHist.length && t - this._xHist[0].t > 0.42) this._xHist.shift();
 
       if (t >= this._swipeCooldownUntil && this._xHist.length >= 3) {
         const first = this._xHist[0];
@@ -459,17 +462,20 @@ export class SlideGestureController {
         const dx = last.x - first.x;
         const dt = Math.max(0.04, last.t - first.t);
         const speed = Math.abs(dx) / dt;
-        if (Math.abs(dx) > 0.14 && speed > 0.45) {
-          this._swipeCooldownUntil = t + 0.75;
+        // Scale-adaptive thresholds: close (~0.15 scale) -> 0.14 dx / 0.45 speed; far (~0.05 scale) -> 0.058 dx / 0.19 speed
+        const minDx = Math.max(0.055, Math.min(0.14, scale * 1.15));
+        const minSpeed = Math.max(0.18, Math.min(0.45, scale * 3.8));
+        if (Math.abs(dx) > minDx && speed > minSpeed) {
+          this._swipeCooldownUntil = t + 0.72;
           this._xHist = [];
           if (dx < 0) {
             events.push({ type: 'next', source: 'swipe-left' });
-            badge = '👋← Vẫy trái → Slide tiếp';
+            badge = 'Vẫy trái → Slide tiếp';
           } else {
             events.push({ type: 'prev', source: 'swipe-right' });
-            badge = '👋→ Vẫy phải → Slide trước';
+            badge = 'Vẫy phải → Slide trước';
           }
-          return { events, laser, peace, pinky, zoom, badge, pose: OPEN, holdProgress: 0, confirmedIndices, armingIndex };
+          return { events, laser, peace, pinky, eraser, zoom, badge, pose: OPEN, holdProgress: 0, confirmedIndices, armingIndex };
         }
       }
       badge = armingIndex !== -1
