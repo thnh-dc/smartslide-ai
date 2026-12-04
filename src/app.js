@@ -924,12 +924,12 @@ function runTrackingLoop() {
         } else if (ev.type === 'next') {
           if (sorterOpen) setSorterState(false);
           const label =
-            ev.source === 'snap' ? '🫰 Búng tay → Slide tiếp' :
-            '👋← Vẫy trái → Slide tiếp';
+            ev.source === 'snap' ? 'Búng tay → Slide tiếp' :
+            'OK → Slide tiếp';
           nextSlide({ burst: Boolean(ev.burst), toast: label });
         } else if (ev.type === 'prev') {
           if (sorterOpen) setSorterState(false);
-          prevSlide({ toast: '👋→ Vẫy phải → Slide trước' });
+          prevSlide({ toast: 'LIKE ngang → Slide trước' });
         }
       }
     } else {

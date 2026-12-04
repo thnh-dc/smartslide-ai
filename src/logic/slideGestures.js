@@ -10,7 +10,6 @@
 import {
   classify,
   openness,
-  handScale,
   GESTURE_PROFILES,
   PoseDebouncer,
   SnapDetector,
@@ -21,6 +20,8 @@ import {
   PEACE,
   POINT,
   PINKY,
+  OK,
+  THUMB_SIDE,
   NONE,
   WRIST,
   MIDDLE_MCP,
@@ -30,6 +31,7 @@ const INDEX_TIP = 8;
 const MIDDLE_TIP = 12;
 const PINKY_TIP = 20;
 const CONFIRM_HOLD_S = 0.35;
+const NAV_HOLD_S = 0.30;        // OK (next) & horizontal LIKE (prev) hold time
 const FIST_HOLD_S = 0.45;
 const FOUR_HOLD_S = 0.65;
 const FOUR_MAX_MOVE = 0.055;    // hand must stay still while holding 4 fingers (prevents swipe false triggers)
@@ -46,7 +48,7 @@ const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export class SlideGestureController {
   constructor() {
     this.profile = GESTURE_PROFILES.standard;
-    this.debouncer = new PoseDebouncer(2, { [PEACE]: 3, [FIST]: 3, [FOUR]: 3, [POINT]: 2, [PINKY]: 2, [THREE]: 2 });
+    this.debouncer = new PoseDebouncer(2, { [PEACE]: 3, [FIST]: 3, [FOUR]: 3, [OK]: 3, [THUMB_SIDE]: 3, [POINT]: 2, [PINKY]: 2, [THREE]: 2 });
     this.snap = new SnapDetector();
 
     // Up to 2 independently confirmed hands: [{ pos: [x,y], lostSince: number|null }]
@@ -54,11 +56,12 @@ export class SlideGestureController {
     this._armingSince = null;
     this._armingPos = null;
 
-    // Swipe tracking
-    this._xHist = [];
-    this._swipeCooldownUntil = 0;
-
-    // Static hold timers
+    // Navigation cooldown & static hold timers
+    this._navCooldownUntil = 0;
+    this._okSince = null;
+    this._okFired = false;
+    this._likeSince = null;
+    this._likeFired = false;
     this._fistSince = null;
     this._fistFired = false;
     this._fourSince = null;
@@ -88,7 +91,10 @@ export class SlideGestureController {
   }
 
   _clearGestureTimers() {
-    this._xHist = [];
+    this._okSince = null;
+    this._okFired = false;
+    this._likeSince = null;
+    this._likeFired = false;
     this._fistSince = null;
     this._fistFired = false;
     this._fourSince = null;
@@ -447,55 +453,54 @@ export class SlideGestureController {
       return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'snap', holdProgress: 0, confirmedIndices, armingIndex };
     }
 
-    // Open / relaxed hand -> Long-range scale-adaptive Swipe Left (Next) / Swipe Right (Prev)
-    // Works from 30cm all the way to 2.5m+ by scaling thresholds to handScale(lm) and allowing relaxed waves.
-    const canSwipe =
-      rawPose !== THREE && rawPose !== FOUR && rawPose !== FIST && rawPose !== POINT && rawPose !== PEACE &&
-      (rawPose === OPEN || openness(lm, this.profile) >= 0.25);
-
-    if (canSwipe) {
-      const cx = centers[primaryIdx][0];
-      const scale = handScale(lm);
-      this._xHist.push({ x: cx, t });
-      while (this._xHist.length && t - this._xHist[0].t > 0.48) this._xHist.shift();
-
-      if (t >= this._swipeCooldownUntil && this._xHist.length >= 3) {
-        const first = this._xHist[0];
-        const last = this._xHist[this._xHist.length - 1];
-        const dx = last.x - first.x;
-        const dt = Math.max(0.04, last.t - first.t);
-        const speed = Math.abs(dx) / dt;
-        // Truly scale-proportional thresholds:
-        //   Close (35cm, scale ~0.15): minDx = 0.13, minSpeed = 0.40
-        //   Medium (1m,  scale ~0.07): minDx = 0.063, minSpeed = 0.196
-        //   Far (2m+,    scale ~0.035): minDx = 0.032, minSpeed = 0.10
-        const minDx = Math.max(0.032, Math.min(0.13, scale * 0.90));
-        const minSpeed = Math.max(0.10, Math.min(0.40, scale * 2.8));
-        if (Math.abs(dx) > minDx && speed > minSpeed) {
-          this._swipeCooldownUntil = t + 0.72;
-          this._xHist = [];
-          if (dx < 0) {
-            events.push({ type: 'next', source: 'swipe-left' });
-            badge = 'Vẫy trái → Slide tiếp';
-          } else {
-            events.push({ type: 'prev', source: 'swipe-right' });
-            badge = 'Vẫy phải → Slide trước';
-          }
-          return { events, laser, peace, pinky, eraser, zoom, badge, pose: OPEN, holdProgress: 0, confirmedIndices, armingIndex };
-        }
+    // OK gesture (thumb + index pinched, 3 other fingers up) -> Next slide
+    if (stablePose === OK) {
+      if (this._okSince === null) {
+        this._okSince = t;
+        this._okFired = false;
       }
-      badge = armingIndex !== -1
-        ? `🤟 Đang xác nhận tay #2... (${Math.round(armingProgress * 100)}%)`
-        : (t < this._swipeCooldownUntil ? '✅ Đã khóa tay · Đang hồi cử chỉ...' : '✅ Đã khóa tay · Vẫy trái/phải đổi slide');
+      const held = t - this._okSince;
+      holdProgress = clamp01(held / NAV_HOLD_S);
+      badge = this._okFired ? 'OK → Đã chuyển slide tiếp' : 'Giữ OK để chuyển slide tiếp...';
+      if (!this._okFired && held >= NAV_HOLD_S && t >= this._navCooldownUntil) {
+        this._okFired = true;
+        this._navCooldownUntil = t + 0.75;
+        events.push({ type: 'next', source: 'ok' });
+      }
+      this._likeSince = null;
+      this._likeFired = false;
+      return { events, laser, peace, pinky, eraser, zoom, badge, pose: OK, holdProgress, confirmedIndices, armingIndex };
     } else {
-      if (this._xHist.length && t - this._xHist[this._xHist.length - 1].t > 0.2) this._xHist = [];
-      badge = armingIndex !== -1
-        ? `🤟 Đang xác nhận tay #2... (${Math.round(armingProgress * 100)}%)`
-        : `✅ Đã khóa ${confirmedIndices.length} bàn tay điều khiển`;
+      this._okSince = null;
+      this._okFired = false;
     }
 
+    // Horizontal LIKE gesture (thumb pointing sideways, 4 fingers curled) -> Previous slide
+    if (stablePose === THUMB_SIDE) {
+      if (this._likeSince === null) {
+        this._likeSince = t;
+        this._likeFired = false;
+      }
+      const held = t - this._likeSince;
+      holdProgress = clamp01(held / NAV_HOLD_S);
+      badge = this._likeFired ? 'LIKE ngang → Đã quay lại slide trước' : 'Giữ LIKE ngang để quay lại slide trước...';
+      if (!this._likeFired && held >= NAV_HOLD_S && t >= this._navCooldownUntil) {
+        this._likeFired = true;
+        this._navCooldownUntil = t + 0.75;
+        events.push({ type: 'prev', source: 'like-side' });
+      }
+      return { events, laser, peace, pinky, eraser, zoom, badge, pose: THUMB_SIDE, holdProgress, confirmedIndices, armingIndex };
+    } else {
+      this._likeSince = null;
+      this._likeFired = false;
+    }
+
+    badge = armingIndex !== -1
+      ? `Đang xác nhận tay #2... (${Math.round(armingProgress * 100)}%)`
+      : `Đã khóa ${confirmedIndices.length} bàn tay điều khiển`;
+
     return {
-      events, laser, peace, pinky, zoom, badge, pose,
+      events, laser, peace, pinky, eraser, zoom, badge, pose,
       holdProgress: armingIndex !== -1 ? armingProgress : holdProgress,
       confirmedIndices, armingIndex,
     };

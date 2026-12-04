@@ -2,7 +2,7 @@
 // 21 normalized landmarks. Port of wondersnap/gestures.py (same thresholds) + openness and peace sign.
 export const WRIST = 0, THUMB_TIP = 4, MIDDLE_MCP = 9, MIDDLE_TIP = 12;
 export const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18], MCPS = [5, 9, 13, 17];
-export const OPEN = 'open', FOUR = 'four', FIST = 'fist', THREE = 'three', PEACE = 'peace', POINT = 'point', PINKY = 'pinky', OTHER = 'other', NONE = 'none';
+export const OPEN = 'open', FOUR = 'four', FIST = 'fist', THREE = 'three', PEACE = 'peace', POINT = 'point', PINKY = 'pinky', OK = 'ok', THUMB_SIDE = 'thumb_side', OTHER = 'other', NONE = 'none';
 
 export const STANDARD = Object.freeze({
   extendedFingerRatio: 1.15,
@@ -45,6 +45,18 @@ export function classify(lm, profile = STANDARD) {
   const thumbOut = thumbToPinky > Math.min(profile.openThumbRatio, 0.90);
   // FOUR requires thumb clearly folded INWARD across the palm (closer to pinky base than thumb MCP)
   const thumbTucked = thumbToPinky < 0.68 && thumbToRing < 0.55 && thumbToPinky < thumbMcpToPinky * 0.92;
+  // OK gesture: thumb tip (4) & index tip (8) touching, other 3 fingers (middle, ring, pinky) extended
+  const thumbIndexPinch = d(lm[THUMB_TIP], lm[8]) / scale < 0.42;
+  if (thumbIndexPinch && ext[1] && ext[2] && ext[3]) return OK;
+
+  // Horizontal LIKE (thumb pointing sideways, 4 fingers curled)
+  const thumbToIndexBase = d(lm[THUMB_TIP], lm[5]) / scale;
+  const thumbDx = Math.abs(lm[THUMB_TIP][0] - lm[2][0]);
+  const thumbDy = Math.abs(lm[THUMB_TIP][1] - lm[2][1]);
+  if (curled.every(Boolean) && thumbToPinky > 0.92 && thumbToIndexBase > 0.50 && thumbDx > thumbDy * 1.1) {
+    return THUMB_SIDE;
+  }
+
   if (ext.every(Boolean) && thumbOut) return OPEN;
   if (ext.every(Boolean) && thumbTucked) return FOUR;                     // 4 fingers up, thumb clearly tucked into palm
   if (curled.every(Boolean)) return FIST;
