@@ -67,12 +67,13 @@ const channel = new BroadcastChannel('smartslide-hdmi-sync');
 
 // Face ID live verification + tracking lock state
 const FACE_VERIFY_THRESHOLD = 65; // >= 65% locks the verified face until they leave the frame
-const FACE_LOST_GRACE_S = 1.0;    // unlock if locked face disappears from webcam for > 1s
+const FACE_LOST_GRACE_S = 1.8;    // unlock only when person truly leaves frame (not occluded by hand)
 let faceScorePct = 0;
 let faceVerified = false;
 let faceLocked = false;
 let lockedFaceRawBox = null;      // unmirrored YuNet box of the locked owner face
 let faceLockedLostSince = null;
+let lastDetectedHands = [];       // latest mirrored hands for hand-over-face occlusion check
 let faceLastCheckAt = 0;
 let faceCheckBusy = false;
 let lastFacesInfo = []; // [{ box, scorePct, verified, label }]
@@ -597,6 +598,7 @@ function runTrackingLoop() {
   if (!camera.running) return;
   const hands = camera.poll();
   if (hands !== undefined) {
+    lastDetectedHands = hands;
     camFps.textContent = `${Math.round(camera.fps || 30)} FPS · ${camera.delegate || ''}`;
 
     if (gestureEnabled) {
@@ -648,17 +650,44 @@ function runTrackingLoop() {
                     .filter((_, i) => i !== matchIdx)
                     .map((b) => ({ x: 1 - (b.x + b.w), y: b.y, w: b.w, h: b.h }));
                 } else {
-                  if (faceLockedLostSince === null) faceLockedLostSince = nowS;
-                  if (nowS - faceLockedLostSince >= FACE_LOST_GRACE_S) {
-                    // Verified owner left the frame -> unlock & require re-verification
-                    faceLocked = false;
-                    faceVerified = false;
-                    lockedFaceRawBox = null;
+                  // Check if a hand is passing in front of / occluding the locked face!
+                  const ob = lockedFaceRawBox;
+                  const mFace = { x: 1 - (ob.x + ob.w), y: ob.y, w: ob.w, h: ob.h };
+                  const handOccluding = (lastDetectedHands || []).some((lm) => {
+                    const hx = (lm[0][0] + lm[9][0]) * 0.5;
+                    const hy = (lm[0][1] + lm[9][1]) * 0.5;
+                    const pad = 0.14;
+                    return (
+                      hx >= mFace.x - pad && hx <= mFace.x + mFace.w + pad &&
+                      hy >= mFace.y - pad && hy <= mFace.y + mFace.h + pad
+                    );
+                  });
+
+                  if (handOccluding) {
+                    // Hand is overlapping the face (e.g., swiping left across face):
+                    // Keep face box fixed in place & maintain lock without resetting!
                     faceLockedLostSince = null;
-                    faceScorePct = 0;
-                    lastFacesInfo = [];
-                    lastOwnerMirroredBox = null;
-                    lastOtherMirroredBoxes = [];
+                    faceVerified = true;
+                    lastFacesInfo = [{
+                      box: lockedFaceRawBox,
+                      scorePct: faceScorePct,
+                      verified: true,
+                      label: currentUser?.fullName || 'CHỦ TK',
+                    }];
+                    lastOwnerMirroredBox = mFace;
+                  } else {
+                    if (faceLockedLostSince === null) faceLockedLostSince = nowS;
+                    if (nowS - faceLockedLostSince >= FACE_LOST_GRACE_S) {
+                      // Verified owner truly left the frame -> unlock & require re-verification
+                      faceLocked = false;
+                      faceVerified = false;
+                      lockedFaceRawBox = null;
+                      faceLockedLostSince = null;
+                      faceScorePct = 0;
+                      lastFacesInfo = [];
+                      lastOwnerMirroredBox = null;
+                      lastOtherMirroredBoxes = [];
+                    }
                   }
                 }
               } else {
