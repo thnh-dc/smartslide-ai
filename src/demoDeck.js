@@ -41,7 +41,7 @@ export function createDemoDeck() {
               <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🖐️</div><h3 style="font-size:14px;margin-bottom:3px;">4 ngón gập cái (0.65s)</h3><p style="font-size:11.5px;">Giữ yên để mở / đóng Bảng vẽ trắng (Note/Board).</p></div>
               <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🤙</div><h3 style="font-size:14px;margin-bottom:3px;">1 ngón út (Board)</h3><p style="font-size:11.5px;">Bút vẽ minh họa & viết thuật ngữ trực tiếp trên bảng.</p></div>
               <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🧹</div><h3 style="font-size:14px;margin-bottom:3px;">Xòe tay (Board)</h3><p style="font-size:11.5px;">Vòng tròn tẩy ở đầu 4 ngón tay — quét trúng nét nào xóa nét đó.</p></div>
-              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🙌</div><h3 style="font-size:14px;margin-bottom:3px;">2 tay đã xác nhận</h3><p style="font-size:11.5px;">Mở rộng / khép lại để phóng to / thu nhỏ slide mượt mà.</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🫰</div><h3 style="font-size:14px;margin-bottom:3px;">Búng tay</h3><p style="font-size:11.5px;">Chuyển nhanh sang slide tiếp theo kèm hiệu ứng sáng.</p></div>
             </div>
           </div>`,
       },
