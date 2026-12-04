@@ -948,6 +948,10 @@ el('btn-studio-logout')?.addEventListener('click', async () => {
       return;
     }
     const data = await res.json();
+    if (data.user?.isAdmin) {
+      window.location.replace('admin.html');
+      return;
+    }
     currentUser = data.user;
     renderStudioUser();
     loadDeck(createDemoDeck());
