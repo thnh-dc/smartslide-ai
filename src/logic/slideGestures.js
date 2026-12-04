@@ -207,10 +207,40 @@ export class SlideGestureController {
       return { events, laser, peace, pinky, zoom, badge, pose: NONE, holdProgress: 0, confirmedIndices, armingIndex };
     }
 
-    // 3) TWO CONFIRMED HANDS -> Smooth Zoom In/Out (only when NOT in board mode)
+    // 3) TWO CONFIRMED HANDS ->
+    //    - Both hands FIST (hold 0.45s) -> Toggle Slide Sorter (4 slides/row)
+    //    - Otherwise                    -> Smooth Zoom In/Out
     if (confirmedIndices.length === 2 && !boardOpen) {
-      const p0 = list[confirmedIndices[0]][MIDDLE_MCP];
-      const p1 = list[confirmedIndices[1]][MIDDLE_MCP];
+      const lm0 = list[confirmedIndices[0]];
+      const lm1 = list[confirmedIndices[1]];
+      const bothFist = classify(lm0, this.profile) === FIST && classify(lm1, this.profile) === FIST;
+
+      if (bothFist) {
+        this._twoHandBaseDist = null;
+        if (this._fistSince === null) {
+          this._fistSince = t;
+          this._fistFired = false;
+        }
+        const held = t - this._fistSince;
+        holdProgress = clamp01(held / FIST_HOLD_S);
+        badge = this._fistFired ? '✊✊ Đã bật/tắt Slide Sorter' : '✊✊ Giữ nắm 2 tay để mở/đóng Slide Sorter...';
+        if (!this._fistFired && held >= FIST_HOLD_S) {
+          this._fistFired = true;
+          this._swipeCooldownUntil = t + 0.6;
+          events.push({ type: 'toggleSorter', source: 'two-fists' });
+        }
+        this._xHist = [];
+        this._fourSince = null;
+        this._peaceInit = false;
+        this._pinkyInit = false;
+        return { events, laser, peace, pinky, eraser, zoom, badge, pose: FIST, holdProgress, confirmedIndices, armingIndex };
+      } else {
+        this._fistSince = null;
+        this._fistFired = false;
+      }
+
+      const p0 = lm0[MIDDLE_MCP];
+      const p1 = lm1[MIDDLE_MCP];
       const dist = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]);
       if (this._twoHandBaseDist === null) {
         this._twoHandBaseDist = Math.max(0.08, dist);
@@ -222,13 +252,14 @@ export class SlideGestureController {
         badge = `🙌 Thu phóng 2 tay đã xác nhận (${nextZoom.toFixed(2)}x)`;
       }
       this._xHist = [];
-      this._fistSince = null;
       this._fourSince = null;
       this._peaceInit = false;
       this._pinkyInit = false;
-      return { events, laser, peace, pinky, zoom, badge, pose: 'two-hands', holdProgress: 0, confirmedIndices, armingIndex };
+      return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'two-hands', holdProgress: 0, confirmedIndices, armingIndex };
     } else {
       this._twoHandBaseDist = null;
+      this._fistSince = null;
+      this._fistFired = false;
     }
 
     // 4) PRIMARY CONFIRMED HAND gestures
@@ -373,28 +404,7 @@ export class SlideGestureController {
       events.push({ type: 'next', source: 'snap', burst: true });
       this._swipeCooldownUntil = t + 0.7;
       badge = '🫰 Búng tay → Slide tiếp';
-      return { events, laser, peace, pinky, zoom, badge, pose: 'snap', holdProgress: 0, confirmedIndices, armingIndex };
-    }
-
-    // Fist gesture -> hold 0.45s to toggle Slide Sorter
-    if (stablePose === FIST) {
-      if (this._fistSince === null) {
-        this._fistSince = t;
-        this._fistFired = false;
-      }
-      const held = t - this._fistSince;
-      holdProgress = clamp01(held / FIST_HOLD_S);
-      badge = this._fistFired ? '✊ Đã bật/tắt Slide Sorter' : '✊ Giữ nắm tay để mở Slide Sorter...';
-      if (!this._fistFired && held >= FIST_HOLD_S) {
-        this._fistFired = true;
-        this._swipeCooldownUntil = t + 0.6;
-        events.push({ type: 'toggleSorter', source: 'fist' });
-      }
-      this._xHist = [];
-      return { events, laser, peace, pinky, zoom, badge, pose, holdProgress, confirmedIndices, armingIndex };
-    } else {
-      this._fistSince = null;
-      this._fistFired = false;
+      return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'snap', holdProgress: 0, confirmedIndices, armingIndex };
     }
 
     // Open / relaxed hand -> Swipe Left (Next) / Swipe Right (Prev)
