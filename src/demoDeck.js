@@ -26,19 +26,22 @@ export function createDemoDeck() {
       },
       {
         index: 1,
-        title: 'Bộ cử chỉ bàn tay trực quan',
-        notes: 'Nhấn mạnh 6 cử chỉ chính. MediaPipe Hand Landmarker xử lý hoàn toàn trên máy, không gửi video ra ngoài.',
+        title: 'Hướng dẫn toàn bộ cử chỉ bàn tay',
+        notes: 'Nhấn mạnh bước xác nhận 3 ngón (0.35s) cho tối đa 2 bàn tay trước khi điều khiển, cùng các thao tác Slide Sorter, Peace chọn/kéo và Bảng vẽ trắng.',
         html: `
-          <div class="pptx-slide-canvas demo-slide" style="width:960px;height:540px;background:linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);color:#f8fafc;padding:44px 52px;">
+          <div class="pptx-slide-canvas demo-slide" style="width:960px;height:540px;background:linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);color:#f8fafc;padding:28px 42px;">
             <div class="demo-kicker">01 · ĐIỀU KHIỂN KHÔNG CHẠM</div>
-            <h2 class="demo-h2">6 Cử Chỉ Bàn Tay Thông Minh</h2>
-            <div class="demo-grid-3">
-              <div class="demo-card"><div class="demo-ico">👋←</div><h3>Vẫy sang trái</h3><p>Chuyển sang slide tiếp theo với hiệu ứng 3D.</p></div>
-              <div class="demo-card"><div class="demo-ico">👋→</div><h3>Vẫy sang phải</h3><p>Quay lại slide trước đó tức thì.</p></div>
-              <div class="demo-card"><div class="demo-ico">☝️</div><h3>Chỉ ngón trỏ</h3><p>Bật bút Laser phát sáng theo đầu ngón tay.</p></div>
-              <div class="demo-card"><div class="demo-ico">✌️</div><h3>Ký hiệu Peace</h3><p>Giữ 0.3s để sang slide tiếp (ổn định cao).</p></div>
-              <div class="demo-card"><div class="demo-ico">🙌</div><h3>Mở rộng 2 tay</h3><p>Phóng to / thu nhỏ chi tiết trên slide.</p></div>
-              <div class="demo-card"><div class="demo-ico">✊</div><h3>Nắm chặt tay</h3><p>Giữ 0.8s để tắt/bật màn hình đen tạm nghỉ.</p></div>
+            <h2 class="demo-h2" style="font-size:28px;margin-bottom:16px;">Toàn Bộ Cử Chỉ Bàn Tay Trên Hệ Thống</h2>
+            <div class="demo-grid-3" style="gap:11px;">
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🤟</div><h3 style="font-size:14px;margin-bottom:3px;">3 ngón (0.35s)</h3><p style="font-size:11.5px;">Xác nhận khóa tay (tối đa 2 tay, rời khung tự hủy).</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">👋</div><h3 style="font-size:14px;margin-bottom:3px;">Vẫy trái / phải</h3><p style="font-size:11.5px;">Xòe tay vẫy sang trái (Slide tiếp) hoặc phải (Slide trước).</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">☝️</div><h3 style="font-size:14px;margin-bottom:3px;">Chỉ ngón trỏ</h3><p style="font-size:11.5px;">Bật bút Laser AI (hiển thị cả trên Slide & Bảng vẽ).</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">✊</div><h3 style="font-size:14px;margin-bottom:3px;">Nắm tay (0.45s)</h3><p style="font-size:11.5px;">Mở / đóng Slide Sorter hiển thị lưới 4 slide/hàng.</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">✌️</div><h3 style="font-size:14px;margin-bottom:3px;">Peace (giữ 0.7s)</h3><p style="font-size:11.5px;">Chọn slide trong Sorter, chọn màu/cỡ bút Board, kéo vùng zoom.</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🖐️</div><h3 style="font-size:14px;margin-bottom:3px;">4 ngón gập cái (0.65s)</h3><p style="font-size:11.5px;">Giữ yên để mở / đóng Bảng vẽ trắng (Note/Board).</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🤙</div><h3 style="font-size:14px;margin-bottom:3px;">1 ngón út (Board)</h3><p style="font-size:11.5px;">Bút vẽ minh họa & viết thuật ngữ trực tiếp trên bảng.</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🧹</div><h3 style="font-size:14px;margin-bottom:3px;">Xòe tay (Board)</h3><p style="font-size:11.5px;">Vòng tròn tẩy ở đầu 4 ngón tay — quét trúng nét nào xóa nét đó.</p></div>
+              <div class="demo-card" style="padding:11px 13px;"><div class="demo-ico" style="font-size:20px;margin-bottom:4px;">🙌</div><h3 style="font-size:14px;margin-bottom:3px;">2 tay đã xác nhận</h3><p style="font-size:11.5px;">Mở rộng / khép lại để phóng to / thu nhỏ slide mượt mà.</p></div>
             </div>
           </div>`,
       },
