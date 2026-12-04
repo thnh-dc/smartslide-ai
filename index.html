@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SmartSlide AI — Hệ Thống Trình Chiếu Slide Thông Minh Bằng Cử Chỉ Tay</title>
+  <title>SmartSlide —Công cụ điều khiển trình chiếu sldie bằng cử chỉ tay</title>
   <link rel="stylesheet" href="home.css">
 </head>
 <body>
   <header class="navbar">
     <a class="brand" href="/">
       <span class="brand-logo">✦</span>
-      <span>SmartSlide <strong>AI</strong></span>
+      <span>SmartSlide <strong></strong></span>
     </a>
 
     <nav class="nav-links">
       <a href="#features">Tính năng</a>
       <a href="#gestures">Cử chỉ tay</a>
-      <a href="#hdmi">Chế độ HDMI</a>
+      <a href="#hdmi">Xuất HDMI</a>
     </nav>
 
     <div class="nav-auth" id="nav-auth-guest">
@@ -58,7 +58,7 @@
     <section class="section" id="features">
       <div class="section-head">
         <span class="kicker">TÍNH NĂNG NỔI BẬT</span>
-        <h2>Mọi công cụ cho bài thuyết trình chuyên nghiệp</h2>
+        <h2>Hỗ trợ bộ công cụ cho bài thuyết trình chuyên nghiệp</h2>
       </div>
       <div class="feature-grid">
         <article class="f-card">
@@ -74,17 +74,17 @@
         <article class="f-card">
           <div class="f-icon">🤖</div>
           <h3>Khóa bàn tay thông minh</h3>
-          <p>Hỗ trợ tối đa 2 bàn tay, xác nhận độc lập bằng cử chỉ 3 ngón trong 0.35s — tránh nhiễu từ người xung quanh.</p>
+          <p>Hỗ trợ tối đa 2 bàn tay, xác nhận độc lập điều khiển — tránh nhiễu từ người xung quanh.</p>
         </article>
         <article class="f-card">
           <div class="f-icon">📝</div>
-          <h3>Bảng vẽ trắng (Board)</h3>
-          <p>Giơ 4 ngón mở bảng vẽ, dùng 1 ngón út để vẽ minh họa, Peace chọn màu/cỡ nét và xòe tay để xóa.</p>
+          <h3>Board Mode</h3>
+          <p>Hỗ trợ bảng vẽ minh họa nội dung, thuật ngữ</p>
         </article>
         <article class="f-card">
           <div class="f-icon">⊞</div>
-          <h3>Slide Sorter 4 cột</h3>
-          <p>Nắm tay mở lưới tổng quan 4 slide/hàng, dùng ký hiệu Peace nhắm và giữ 0.7s để nhảy thẳng đến slide bất kỳ.</p>
+          <h3>Slide Sorter</h3>
+          <p>Hiển thị trực quan - chọn chuyển slide nhanh từ xa</p>
         </article>
         <article class="f-card" id="hdmi">
           <div class="f-icon">📺</div>
@@ -114,7 +114,7 @@
   </main>
 
   <footer class="footer">
-    <span>SmartSlide AI © 2026 — Hệ thống trình chiếu thông minh bằng cử chỉ bàn tay</span>
+    <span>SmartSlide AI © 2026 — The system was developed directly by Nguyen Thanh Duoc.</span>
   </footer>
 
   <!-- AUTH MODAL (LOGIN / REGISTER) -->
@@ -123,7 +123,7 @@
       <button class="modal-close" data-close="auth-modal" aria-label="Đóng">✕</button>
       <div class="modal-tabs">
         <button class="m-tab active" data-auth-tab="login">Đăng nhập</button>
-        <button class="m-tab" data-auth-tab="register">Đăng ký bằng Email</button>
+        <button class="m-tab" data-auth-tab="register">Đăng ký</button>
       </div>
 
       <div id="auth-error" class="form-alert error hidden"></div>
@@ -131,8 +131,8 @@
       <!-- LOGIN FORM -->
       <form id="form-login" class="auth-form">
         <div class="field">
-          <label for="login-email">Email hoặc Tài khoản quản trị (ADMIN)</label>
-          <input type="text" id="login-email" required placeholder="ban@example.com hoặc ADMIN" autocomplete="username">
+          <label for="login-email">Email đăng nhập</label>
+          <input type="text" id="login-email" required placeholder="ban@example.com" autocomplete="username">
         </div>
         <div class="field">
           <label for="login-password">Mật khẩu</label>
@@ -153,7 +153,7 @@
         </div>
         <div class="field">
           <label for="reg-org">Đơn vị / Trường học (tùy chọn)</label>
-          <input type="text" id="reg-org" placeholder="VD: Đại học Bách Khoa, Công ty ABC...">
+          <input type="text" id="reg-org" placeholder="VD: Đại học Quy Nhơn, Công ty ABC...">
         </div>
         <div class="field">
           <label for="reg-password">Mật khẩu (tối thiểu 6 ký tự)</label>
