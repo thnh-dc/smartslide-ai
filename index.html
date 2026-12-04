@@ -6,6 +6,7 @@
   <title>SmartSlide —Công cụ điều khiển trình chiếu sldie bằng cử chỉ tay</title>
   <link rel="icon" type="image/png" href="assets/logo.png">
   <link rel="stylesheet" href="home.css">
+  <script src="vendor/ort/ort.min.js"></script>
 </head>
 <body>
   <header class="navbar">
@@ -215,7 +216,7 @@
         </div>
 
         <details class="pw-section">
-          <summary>🔒 Đổi mật khẩu (tùy chọn)</summary>
+          <summary>Đổi mật khẩu (tùy chọn)</summary>
           <div class="field-row" style="margin-top:10px">
             <div class="field">
               <label for="prof-cur-pw">Mật khẩu hiện tại</label>
@@ -228,11 +229,67 @@
           </div>
         </details>
 
+        <div class="face-enroll-box" id="home-face-box">
+          <div class="face-enroll-head">
+            <strong>Dữ liệu gương mặt (Face ID)</strong>
+            <span id="home-face-status" class="face-status-tag">Chưa đăng ký</span>
+          </div>
+          <p class="face-enroll-desc">Chủ tài khoản đã đăng ký gương mặt (xác thực >= 65% trên webcam) được quyền điều khiển slide ngay mà không cần giơ 3 ngón tay.</p>
+          <div class="field hidden" id="home-face-pw-wrap">
+            <label for="home-face-pw">Mật khẩu tài khoản (bắt buộc khi xóa)</label>
+            <input type="password" id="home-face-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+          </div>
+          <div class="face-enroll-actions">
+            <button type="button" id="btn-home-face-enroll" class="btn btn-primary btn-sm">Đăng ký gương mặt</button>
+            <button type="button" id="btn-home-face-delete" class="btn btn-ghost btn-sm hidden">Xóa dữ liệu</button>
+          </div>
+        </div>
+
         <div class="profile-actions">
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
-          <a href="studio.html" class="btn btn-accent">Vào trình chiếu</a>
+          <a href="studio.html" id="prof-studio-link" class="btn btn-accent">Vào trình chiếu</a>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- HOME FACE ENROLLMENT MODAL (3-5 PHOTOS) -->
+  <div id="home-face-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-wide">
+      <button class="modal-close" id="btn-close-home-face" aria-label="Đóng">✕</button>
+      <div class="profile-head" style="margin-bottom:12px">
+        <div>
+          <h2 id="home-face-title">Đăng ký dữ liệu gương mặt</h2>
+          <p class="muted">Chụp từ 3 đến 5 ảnh ở các góc mặt tự nhiên (nhìn thẳng, nghiêng nhẹ trái/phải)</p>
+        </div>
+      </div>
+
+      <div id="home-face-msg" class="form-alert hidden"></div>
+
+      <div class="face-cam-wrap">
+        <video id="home-face-video" autoplay muted playsinline></video>
+        <div class="face-guide-oval" aria-hidden="true"></div>
+      </div>
+
+      <div class="face-capture-bar">
+        <span id="home-face-counter" class="face-counter-text">Đã chụp: 0 / 5 (còn thiếu 3 ảnh)</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" id="btn-home-face-reset" class="btn btn-ghost btn-sm">Chụp lại</button>
+          <button type="button" id="btn-home-face-capture" class="btn btn-primary btn-sm">Chụp hình</button>
+        </div>
+      </div>
+
+      <div id="home-face-thumbs" class="face-thumbs-row"></div>
+
+      <div class="field hidden" id="home-face-modal-pw-wrap" style="margin-top:10px">
+        <label for="home-face-modal-pw">Mật khẩu tài khoản (bắt buộc khi cập nhật)</label>
+        <input type="password" id="home-face-modal-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+      </div>
+
+      <div class="profile-actions" style="margin-top:14px">
+        <button type="button" id="btn-cancel-home-face" class="btn btn-ghost">Quay lại</button>
+        <button type="button" id="btn-home-face-confirm" class="btn btn-accent" disabled>Xác nhận đăng ký dữ liệu gương mặt</button>
+      </div>
     </div>
   </div>
 

@@ -1,7 +1,10 @@
 // Homepage controller: handles email registration, login, logout, profile management,
-// and redirects authenticated users straight into studio.html.
+// and interactive 3-5 photo Face ID enrollment.
+
+import { FaceAuthEngine } from './faceAuth.js';
 
 const $ = (id) => document.getElementById(id);
+const faceAuth = new FaceAuthEngine();
 
 const navGuest = $('nav-auth-guest');
 const navUser = $('nav-auth-user');
@@ -96,7 +99,24 @@ function openProfileModal() {
   document.querySelectorAll('#prof-colors .c-dot').forEach((d) => {
     d.classList.toggle('active', d.dataset.color === selectedAvatarColor);
   });
+  $('prof-studio-link')?.classList.toggle('hidden', Boolean(currentUser.isAdmin));
+  $('home-face-box')?.classList.toggle('hidden', Boolean(currentUser.isAdmin));
+  updateHomeFaceUI();
   showModal(profileModal);
+}
+
+function updateHomeFaceUI() {
+  const has = Boolean(currentUser?.hasFaceData);
+  const tag = $('home-face-status');
+  if (tag) {
+    tag.textContent = has ? `Đã đăng ký (${currentUser.faceDescriptors.length} mẫu)` : 'Chưa đăng ký';
+    tag.classList.toggle('ready', has);
+  }
+  $('btn-home-face-delete')?.classList.toggle('hidden', !has);
+  $('home-face-pw-wrap')?.classList.toggle('hidden', !has);
+  if ($('btn-home-face-enroll')) {
+    $('btn-home-face-enroll').textContent = has ? 'Cập nhật gương mặt' : 'Đăng ký gương mặt';
+  }
 }
 
 // Modal controls
@@ -243,6 +263,201 @@ formProfile.addEventListener('submit', async (e) => {
     $('prof-cur-pw').value = '';
     $('prof-new-pw').value = '';
     profileMsg.textContent = '✅ Đã lưu thông tin cá nhân thành công!';
+    profileMsg.className = 'form-alert success';
+  } catch (err) {
+    profileMsg.textContent = err.message;
+    profileMsg.className = 'form-alert error';
+  }
+});
+
+// --- Interactive Face Enrollment Modal on Homepage (3-5 photos) ---
+const homeFaceModal = $('home-face-modal');
+const homeFaceVideo = $('home-face-video');
+const homeFaceMsg = $('home-face-msg');
+const homeFaceCounter = $('home-face-counter');
+const homeFaceThumbs = $('home-face-thumbs');
+const btnHomeFaceCapture = $('btn-home-face-capture');
+const btnHomeFaceConfirm = $('btn-home-face-confirm');
+const FACE_MIN_SHOTS = 3;
+const FACE_MAX_SHOTS = 5;
+let homeFaceStream = null;
+let homeFaceShots = [];
+
+function setHomeFaceAlert(text, type = 'error') {
+  if (!homeFaceMsg) return;
+  if (!text) { homeFaceMsg.classList.add('hidden'); return; }
+  homeFaceMsg.textContent = text;
+  homeFaceMsg.className = `form-alert ${type}`;
+}
+
+function renderHomeFaceSlots() {
+  const count = homeFaceShots.length;
+  const missing = Math.max(0, FACE_MIN_SHOTS - count);
+  if (homeFaceCounter) {
+    homeFaceCounter.textContent = missing > 0
+      ? `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (còn thiếu ${missing} ảnh)`
+      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ điều kiện xác nhận)`;
+  }
+  if (btnHomeFaceCapture) btnHomeFaceCapture.disabled = count >= FACE_MAX_SHOTS;
+  if (btnHomeFaceConfirm) btnHomeFaceConfirm.disabled = count < FACE_MIN_SHOTS;
+
+  if (!homeFaceThumbs) return;
+  homeFaceThumbs.innerHTML = '';
+  for (let i = 0; i < FACE_MAX_SHOTS; i++) {
+    const slot = document.createElement('div');
+    const shot = homeFaceShots[i];
+    slot.className = 'face-thumb-slot' + (shot ? ' filled' : '');
+    if (shot) {
+      slot.innerHTML = `<img src="${shot.dataUrl}" alt="Ảnh ${i + 1}"><button type="button" class="face-thumb-del" title="Xóa ảnh">×</button>`;
+      slot.querySelector('.face-thumb-del').addEventListener('click', () => {
+        homeFaceShots.splice(i, 1);
+        renderHomeFaceSlots();
+      });
+    } else {
+      slot.textContent = i < FACE_MIN_SHOTS ? `Ảnh ${i + 1}*` : `Ảnh ${i + 1}`;
+    }
+    homeFaceThumbs.appendChild(slot);
+  }
+}
+
+async function openHomeFaceModal() {
+  hideModal(profileModal);
+  homeFaceShots = [];
+  setHomeFaceAlert('');
+  const alreadyHas = Boolean(currentUser?.hasFaceData);
+  if ($('home-face-title')) $('home-face-title').textContent = alreadyHas ? 'Cập nhật dữ liệu gương mặt' : 'Đăng ký dữ liệu gương mặt';
+  if (btnHomeFaceConfirm) {
+    btnHomeFaceConfirm.textContent = alreadyHas
+      ? 'Xác nhận cập nhật dữ liệu gương mặt'
+      : 'Xác nhận đăng ký dữ liệu gương mặt';
+  }
+  $('home-face-modal-pw-wrap')?.classList.toggle('hidden', !alreadyHas);
+  if ($('home-face-modal-pw')) $('home-face-modal-pw').value = $('home-face-pw')?.value || '';
+
+  renderHomeFaceSlots();
+  showModal(homeFaceModal);
+
+  try {
+    homeFaceStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+      audio: false,
+    });
+    homeFaceVideo.srcObject = homeFaceStream;
+    await homeFaceVideo.play();
+    setHomeFaceAlert('Đang chuẩn bị mô hình nhận diện gương mặt...', 'success');
+    await faceAuth.init();
+    setHomeFaceAlert('');
+  } catch (err) {
+    setHomeFaceAlert(`Không thể mở camera/mô hình: ${err.message || err}`, 'error');
+  }
+}
+
+function closeHomeFaceModal() {
+  if (homeFaceStream) {
+    homeFaceStream.getTracks().forEach((t) => t.stop());
+    homeFaceStream = null;
+  }
+  if (homeFaceVideo) homeFaceVideo.srcObject = null;
+  hideModal(homeFaceModal);
+}
+
+$('btn-home-face-enroll')?.addEventListener('click', openHomeFaceModal);
+$('btn-close-home-face')?.addEventListener('click', () => { closeHomeFaceModal(); openProfileModal(); });
+$('btn-cancel-home-face')?.addEventListener('click', () => { closeHomeFaceModal(); openProfileModal(); });
+homeFaceModal?.addEventListener('click', (e) => {
+  if (e.target === homeFaceModal) { closeHomeFaceModal(); openProfileModal(); }
+});
+$('btn-home-face-reset')?.addEventListener('click', () => {
+  homeFaceShots = [];
+  setHomeFaceAlert('');
+  renderHomeFaceSlots();
+});
+
+btnHomeFaceCapture?.addEventListener('click', async () => {
+  if (homeFaceShots.length >= FACE_MAX_SHOTS) return;
+  setHomeFaceAlert('');
+  btnHomeFaceCapture.disabled = true;
+  const prev = btnHomeFaceCapture.textContent;
+  btnHomeFaceCapture.textContent = 'Đang xử lý...';
+  try {
+    if (!faceAuth.ready) await faceAuth.init();
+    const box = await faceAuth.detectFace(homeFaceVideo);
+    if (!box) throw new Error('Không phát hiện rõ gương mặt. Hãy nhìn thẳng vào khung tròn.');
+    const descriptor = await faceAuth.extractEmbedding(homeFaceVideo, box);
+    if (!descriptor) throw new Error('Không thể trích xuất đặc trưng gương mặt.');
+
+    const c = document.createElement('canvas');
+    c.width = 160; c.height = 160;
+    const ctx = c.getContext('2d');
+    const vw = homeFaceVideo.videoWidth || 640;
+    const vh = homeFaceVideo.videoHeight || 480;
+    const side = Math.min(vw, vh);
+    ctx.translate(160, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(homeFaceVideo, (vw - side) * 0.5, (vh - side) * 0.5, side, side, 0, 0, 160, 160);
+
+    homeFaceShots.push({ dataUrl: c.toDataURL('image/jpeg', 0.8), descriptor });
+    renderHomeFaceSlots();
+  } catch (err) {
+    setHomeFaceAlert(err.message || String(err), 'error');
+  } finally {
+    btnHomeFaceCapture.textContent = prev;
+    btnHomeFaceCapture.disabled = homeFaceShots.length >= FACE_MAX_SHOTS;
+  }
+});
+
+btnHomeFaceConfirm?.addEventListener('click', async () => {
+  if (homeFaceShots.length < FACE_MIN_SHOTS) return;
+  const alreadyHas = Boolean(currentUser?.hasFaceData);
+  const currentPassword = $('home-face-modal-pw')?.value || '';
+  if (alreadyHas && !currentPassword) {
+    setHomeFaceAlert('Vui lòng nhập mật khẩu tài khoản để xác nhận cập nhật dữ liệu gương mặt.', 'error');
+    return;
+  }
+  btnHomeFaceConfirm.disabled = true;
+  const prev = btnHomeFaceConfirm.textContent;
+  btnHomeFaceConfirm.textContent = 'Đang lưu...';
+  try {
+    const res = await fetch('/api/auth/face', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ descriptors: homeFaceShots.map((s) => s.descriptor), currentPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
+    currentUser = data.user;
+    closeHomeFaceModal();
+    openProfileModal();
+    profileMsg.textContent = 'Đã lưu dữ liệu gương mặt vào tài khoản thành công.';
+    profileMsg.className = 'form-alert success';
+  } catch (err) {
+    setHomeFaceAlert(err.message || String(err), 'error');
+    btnHomeFaceConfirm.disabled = false;
+  } finally {
+    btnHomeFaceConfirm.textContent = prev;
+  }
+});
+
+$('btn-home-face-delete')?.addEventListener('click', async () => {
+  const currentPassword = $('home-face-pw')?.value || '';
+  if (!currentPassword) {
+    profileMsg.textContent = 'Vui lòng nhập mật khẩu tài khoản để xóa dữ liệu gương mặt.';
+    profileMsg.className = 'form-alert error';
+    return;
+  }
+  if (!confirm('Xóa dữ liệu gương mặt đã đăng ký của tài khoản này?')) return;
+  try {
+    const res = await fetch('/api/auth/face', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể xóa.');
+    currentUser = data.user;
+    if ($('home-face-pw')) $('home-face-pw').value = '';
+    updateHomeFaceUI();
+    profileMsg.textContent = 'Đã xóa dữ liệu gương mặt.';
     profileMsg.className = 'form-alert success';
   } catch (err) {
     profileMsg.textContent = err.message;
