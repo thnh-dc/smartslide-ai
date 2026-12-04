@@ -2,7 +2,7 @@
 // 21 normalized landmarks. Port of wondersnap/gestures.py (same thresholds) + openness and peace sign.
 export const WRIST = 0, THUMB_TIP = 4, MIDDLE_MCP = 9, MIDDLE_TIP = 12;
 export const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18], MCPS = [5, 9, 13, 17];
-export const OPEN = 'open', FOUR = 'four', FIST = 'fist', THREE = 'three', PEACE = 'peace', POINT = 'point', PINKY = 'pinky', OK = 'ok', THUMB_SIDE = 'thumb_side', OTHER = 'other', NONE = 'none';
+export const OPEN = 'open', FOUR = 'four', FIST = 'fist', THREE = 'three', THREE_PINKY = 'three_pinky', PEACE = 'peace', POINT = 'point', PINKY = 'pinky', OK = 'ok', THUMB_SIDE = 'thumb_side', OTHER = 'other', NONE = 'none';
 
 export const STANDARD = Object.freeze({
   extendedFingerRatio: 1.15,
@@ -61,6 +61,7 @@ export function classify(lm, profile = STANDARD) {
   if (ext.every(Boolean) && thumbTucked) return FOUR;                     // 4 fingers up, thumb clearly tucked into palm
   if (curled.every(Boolean)) return FIST;
   if (ext[0] && ext[1] && ext[2] && curled[3]) return THREE;              // 3 fingers: index + middle + ring up, pinky curled
+  if (ext[0] && ext[1] && curled[2] && ext[3]) return THREE_PINKY;        // 3 fingers: index + middle + pinky up (thumb & ring excluded)
   if (ext[0] && ext[1] && curled[2] && curled[3]) return PEACE;           // ✌ index + middle up
   if (ext[0] && curled[1] && curled[2] && curled[3]) return POINT;        // ☝ index finger only
   if (curled[0] && curled[1] && curled[2] && ext[3]) return PINKY;        // pinky finger only

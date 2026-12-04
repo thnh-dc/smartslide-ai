@@ -18,6 +18,7 @@ import {
   FOUR,
   FIST,
   THREE,
+  THREE_PINKY,
   PEACE,
   POINT,
   PINKY,
@@ -144,35 +145,105 @@ export class SlideGestureController {
     let armingProgress = 0;
 
     if (faceVerified) {
-      // Face verified >= 65%: bypass 3-finger confirmation ONLY for hands belonging to the verified owner!
-      // When multiple people are in frame, spatially match each hand to the nearest person's chest/shoulder region.
-      this._armingSince = null;
-      this._armingPos = null;
-      this.lockedHands = [];
-
+      // Face verified >= 65%:
+      //   - Hand #1 (closest owner hand) is auto-confirmed immediately.
+      //   - Hand #2 MUST explicitly confirm with 3 fingers (index + middle + pinky, excluding thumb & ring) for 0.35s
+      //     so a resting second hand never causes gesture conflicts!
       const bodyDist = (handCenter, faceBox) => {
         const ax = faceBox.x + faceBox.w * 0.5;
         const ay = Math.min(0.95, faceBox.y + faceBox.h * 1.55);
-        // Weight horizontal distance more heavily since people stand side-by-side
         return Math.hypot((handCenter[0] - ax) * 1.45, (handCenter[1] - ay) * 0.75);
       };
 
+      // Filter hands belonging to the verified owner (ignore strangers)
+      const ownerHandCandidates = [];
       for (let i = 0; i < list.length; i++) {
         let belongsToOwner = true;
-        if (ownerFace && otherFaces.length > 0) {
-          const dOwner = bodyDist(centers[i], ownerFace);
-          let minOther = Infinity;
-          for (const oface of otherFaces) {
-            const dOther = bodyDist(centers[i], oface);
-            if (dOther < minOther) minOther = dOther;
+        let dOwner = 0;
+        if (ownerFace) {
+          dOwner = bodyDist(centers[i], ownerFace);
+          if (otherFaces.length > 0) {
+            let minOther = Infinity;
+            for (const oface of otherFaces) {
+              const dOther = bodyDist(centers[i], oface);
+              if (dOther < minOther) minOther = dOther;
+            }
+            const maxReach = Math.max(0.6, ownerFace.w * 4.0);
+            belongsToOwner = dOwner < minOther * 0.95 && dOwner <= maxReach;
           }
-          const maxReach = Math.max(0.6, ownerFace.w * 4.0);
-          belongsToOwner = dOwner < minOther * 0.95 && dOwner <= maxReach;
         }
-        if (belongsToOwner) {
-          confirmedIndices.push(i);
-          this.lockedHands.push({ pos: centers[i], lostSince: null });
+        if (belongsToOwner) ownerHandCandidates.push({ idx: i, dOwner });
+      }
+      ownerHandCandidates.sort((a, b) => a.dOwner - b.dOwner);
+
+      // 1) Match existing locked hands (keeps Hand #1 & Hand #2 identity stable across frames)
+      const survivingLocked = [];
+      for (const lh of this.lockedHands) {
+        let bestIdx = -1;
+        let bestD = MAX_TRACK_DIST;
+        for (const cand of ownerHandCandidates) {
+          if (usedListIdx.has(cand.idx)) continue;
+          const d = dist2(centers[cand.idx], lh.pos);
+          if (d < bestD) { bestD = d; bestIdx = cand.idx; }
         }
+        if (bestIdx !== -1) {
+          usedListIdx.add(bestIdx);
+          lh.pos = centers[bestIdx];
+          lh.lostSince = null;
+          survivingLocked.push(lh);
+          confirmedIndices.push(bestIdx);
+        } else {
+          if (lh.lostSince === null) lh.lostSince = t;
+          if (t - lh.lostSince < LOST_GRACE_S) survivingLocked.push(lh);
+        }
+      }
+      this.lockedHands = survivingLocked;
+
+      // 2) Auto-confirm Hand #1 if no hand is locked yet
+      if (this.lockedHands.length === 0 && ownerHandCandidates.length > 0) {
+        const firstIdx = ownerHandCandidates[0].idx;
+        this.lockedHands.push({ pos: centers[firstIdx], lostSince: null });
+        confirmedIndices.push(firstIdx);
+        usedListIdx.add(firstIdx);
+      }
+
+      // 3) Require 3-finger confirmation (index + middle + pinky, excluding thumb & ring) for Hand #2
+      if (this.lockedHands.length === 1) {
+        let cand2 = -1;
+        for (const cand of ownerHandCandidates) {
+          if (usedListIdx.has(cand.idx)) continue;
+          const p2 = classify(list[cand.idx], this.profile);
+          if (p2 === THREE_PINKY) {
+            cand2 = cand.idx;
+            break;
+          }
+        }
+        if (cand2 !== -1) {
+          const c = centers[cand2];
+          if (this._armingSince === null || (this._armingPos && dist2(c, this._armingPos) > MAX_TRACK_DIST)) {
+            this._armingSince = t;
+          }
+          this._armingPos = c;
+          armingIndex = cand2;
+          const held = t - this._armingSince;
+          armingProgress = clamp01(held / CONFIRM_HOLD_S);
+          if (held >= CONFIRM_HOLD_S) {
+            this.lockedHands.push({ pos: c, lostSince: null });
+            confirmedIndices.push(cand2);
+            usedListIdx.add(cand2);
+            this._armingSince = null;
+            this._armingPos = null;
+            armingIndex = -1;
+            this._navCooldownUntil = t + 0.45;
+            events.push({ type: 'handLocked', count: 2 });
+          }
+        } else {
+          this._armingSince = null;
+          this._armingPos = null;
+        }
+      } else {
+        this._armingSince = null;
+        this._armingPos = null;
       }
     } else {
       // 1) Match existing locked hands to current frame (greedy nearest neighbor)
