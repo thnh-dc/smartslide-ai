@@ -447,14 +447,17 @@ export class SlideGestureController {
       return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'snap', holdProgress: 0, confirmedIndices, armingIndex };
     }
 
-    // Open / relaxed hand -> Scale-adaptive Swipe Left (Next) / Swipe Right (Prev)
-    // Adapts distance & speed thresholds to handScale(lm) so swiping works smoothly both near AND far from webcam!
-    const handOpen = openness(lm, this.profile) >= 0.44 || rawPose === OPEN;
-    if (handOpen && rawPose !== THREE && rawPose !== FOUR) {
+    // Open / relaxed hand -> Long-range scale-adaptive Swipe Left (Next) / Swipe Right (Prev)
+    // Works from 30cm all the way to 2.5m+ by scaling thresholds to handScale(lm) and allowing relaxed waves.
+    const canSwipe =
+      rawPose !== THREE && rawPose !== FOUR && rawPose !== FIST && rawPose !== POINT && rawPose !== PEACE &&
+      (rawPose === OPEN || openness(lm, this.profile) >= 0.25);
+
+    if (canSwipe) {
       const cx = centers[primaryIdx][0];
       const scale = handScale(lm);
       this._xHist.push({ x: cx, t });
-      while (this._xHist.length && t - this._xHist[0].t > 0.42) this._xHist.shift();
+      while (this._xHist.length && t - this._xHist[0].t > 0.48) this._xHist.shift();
 
       if (t >= this._swipeCooldownUntil && this._xHist.length >= 3) {
         const first = this._xHist[0];
@@ -462,9 +465,12 @@ export class SlideGestureController {
         const dx = last.x - first.x;
         const dt = Math.max(0.04, last.t - first.t);
         const speed = Math.abs(dx) / dt;
-        // Scale-adaptive thresholds: close (~0.15 scale) -> 0.14 dx / 0.45 speed; far (~0.05 scale) -> 0.058 dx / 0.19 speed
-        const minDx = Math.max(0.055, Math.min(0.14, scale * 1.15));
-        const minSpeed = Math.max(0.18, Math.min(0.45, scale * 3.8));
+        // Truly scale-proportional thresholds:
+        //   Close (35cm, scale ~0.15): minDx = 0.13, minSpeed = 0.40
+        //   Medium (1m,  scale ~0.07): minDx = 0.063, minSpeed = 0.196
+        //   Far (2m+,    scale ~0.035): minDx = 0.032, minSpeed = 0.10
+        const minDx = Math.max(0.032, Math.min(0.13, scale * 0.90));
+        const minSpeed = Math.max(0.10, Math.min(0.40, scale * 2.8));
         if (Math.abs(dx) > minDx && speed > minSpeed) {
           this._swipeCooldownUntil = t + 0.72;
           this._xHist = [];
