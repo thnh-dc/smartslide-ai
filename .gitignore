@@ -1,11 +1,8 @@
 node_modules/
-test-results/
-playwright-report/
-screenshots/
-.omni/
-.tmp/
-.vscode/
-.DS_Store
-Thumbs.db
-*.log
+public/
+data/
+.vercel/
 .env
+.env.local
+*.log
+.DS_Store

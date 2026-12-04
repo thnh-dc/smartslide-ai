@@ -1,0 +1,176 @@
+// Futuristic thin-line HUD hand skeleton overlay for the webcam feed.
+// Highlights confirmed hands with crisp thin neon lines, precision tip rings, and corner reticle brackets.
+
+const CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4],       // thumb
+  [0, 5], [5, 6], [6, 7], [7, 8],       // index
+  [5, 9], [9, 10], [10, 11], [11, 12],  // middle
+  [9, 13], [13, 14], [14, 15], [15, 16],// ring
+  [13, 17], [17, 18], [18, 19], [19, 20],// pinky
+  [0, 17],                              // palm base
+];
+
+const TIPS = new Set([4, 8, 12, 16, 20]);
+
+export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices = [], armingIndex = -1) {
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(rect.width * dpr));
+  const h = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+
+  ctx.clearRect(0, 0, w, h);
+  if (!hands || !hands.length) return;
+
+  const confirmedSet = new Set(confirmedIndices);
+  const activeAccent =
+    pose === 'point' ? '#fb7185' :
+    pose === 'pinky' ? '#f472b6' :
+    pose === 'eraser' ? '#fb923c' :
+    pose === 'four' ? '#38bdf8' :
+    pose === 'fist' ? '#fbbf24' :
+    pose === 'peace' ? '#c084fc' :
+    pose === 'two-hands' ? '#22d3ee' :
+    '#34d399';
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const maxHands = Math.min(2, hands.length);
+  for (let hIdx = 0; hIdx < maxHands; hIdx++) {
+    const lm = hands[hIdx];
+    const isConfirmed = confirmedSet.has(hIdx);
+    const isArming = hIdx === armingIndex;
+    const accent = isConfirmed ? activeAccent : isArming ? '#38bdf8' : 'rgba(148, 163, 184, 0.30)';
+    const highlighted = isConfirmed || isArming;
+
+    // 1) Ultra-thin glowing skeleton lines
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = (highlighted ? 1.15 : 0.8) * dpr;
+    ctx.shadowColor = highlighted ? accent : 'transparent';
+    ctx.shadowBlur = highlighted ? 6 * dpr : 0;
+    ctx.beginPath();
+    for (const [a, b] of CONNECTIONS) {
+      const pa = lm[a], pb = lm[b];
+      ctx.moveTo(pa[0] * w, pa[1] * h);
+      ctx.lineTo(pb[0] * w, pb[1] * h);
+    }
+    ctx.stroke();
+
+    // 2) Precision micro-joints & fingertip target rings
+    ctx.shadowBlur = 0;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < lm.length; i++) {
+      const x = lm[i][0] * w;
+      const y = lm[i][1] * h;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+
+      const isTip = TIPS.has(i);
+      if (isTip && highlighted) {
+        // Outer thin tech ring
+        ctx.beginPath();
+        ctx.arc(x, y, 3.2 * dpr, 0, Math.PI * 2);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.0 * dpr;
+        ctx.stroke();
+        // Bright pinpoint core
+        ctx.beginPath();
+        ctx.arc(x, y, 1.3 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, (highlighted ? 1.7 : 1.2) * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = accent;
+        ctx.fill();
+      }
+    }
+
+    // 3) Subtle futuristic HUD corner brackets around confirmed / arming hand
+    if (highlighted) {
+      const pad = 10 * dpr;
+      const bx0 = Math.max(2, minX - pad);
+      const by0 = Math.max(2, minY - pad);
+      const bx1 = Math.min(w - 2, maxX + pad);
+      const by1 = Math.min(h - 2, maxY + pad);
+      const corner = Math.min(12 * dpr, (bx1 - bx0) * 0.25, (by1 - by0) * 0.25);
+
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1.1 * dpr;
+      ctx.beginPath();
+      // Top-left
+      ctx.moveTo(bx0, by0 + corner); ctx.lineTo(bx0, by0); ctx.lineTo(bx0 + corner, by0);
+      // Top-right
+      ctx.moveTo(bx1 - corner, by0); ctx.lineTo(bx1, by0); ctx.lineTo(bx1, by0 + corner);
+      // Bottom-left
+      ctx.moveTo(bx0, by1 - corner); ctx.lineTo(bx0, by1); ctx.lineTo(bx0 + corner, by1);
+      // Bottom-right
+      ctx.moveTo(bx1 - corner, by1); ctx.lineTo(bx1, by1); ctx.lineTo(bx1, by1 - corner);
+      ctx.stroke();
+
+      // Tiny HUD tag
+      const tag = isConfirmed ? `H${confirmedIndices.indexOf(hIdx) + 1}·LOCK` : 'SCAN...';
+      ctx.font = `600 ${Math.round(8.5 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.85;
+      ctx.fillText(tag, bx0 + 2 * dpr, Math.max(10 * dpr, by0 - 4 * dpr));
+      ctx.globalAlpha = 1;
+    }
+
+    // 4) Peace aim reticle between index tip (8) and middle tip (12)
+    if (isConfirmed && pose === 'peace') {
+      const mx = ((lm[8][0] + lm[12][0]) * 0.5) * w;
+      const my = ((lm[8][1] + lm[12][1]) * 0.5) * h;
+      ctx.beginPath();
+      ctx.arc(mx, my, 7 * dpr, 0, Math.PI * 2);
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.4 * dpr;
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 8 * dpr;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // 5) Pinky precision pen ring on pinky tip (20)
+    if (isConfirmed && pose === 'pinky') {
+      const px = lm[20][0] * w;
+      const py = lm[20][1] * h;
+      ctx.beginPath();
+      ctx.arc(px, py, 6 * dpr, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 1.4 * dpr;
+      ctx.shadowColor = '#ec4899';
+      ctx.shadowBlur = 8 * dpr;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // 6) Eraser tech ring at the midpoint of the 4 fingertips (index 8, middle 12, ring 16, pinky 20)
+    if (isConfirmed && pose === 'eraser') {
+      const cx = ((lm[8][0] + lm[12][0] + lm[16][0] + lm[20][0]) * 0.25) * w;
+      const cy = ((lm[8][1] + lm[12][1] + lm[16][1] + lm[20][1]) * 0.25) * h;
+      ctx.save();
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 1.4 * dpr;
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 8 * dpr;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}

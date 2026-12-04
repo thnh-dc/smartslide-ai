@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartSlide — Điều Khiển Trình Chiếu Bằng Cử Chỉ Tay</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/jszip.min.js"></script>
+</head>
+<body>
+  <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-box">
+      <div class="drop-icon">📂</div>
+      <h2>Thả file .PPTX vào đây để trình chiếu</h2>
+      <p>Xử lý 100% cục bộ trên trình duyệt — hỗ trợ văn bản, hình ảnh, bảng & ghi chú</p>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- LEFT COLUMN: User Strip + Top Webcam + Bottom Tools -->
+    <aside class="left-column">
+      <!-- USER ACCOUNT STRIP -->
+      <div class="panel user-strip">
+        <div class="user-strip-info" id="studio-user-btn" title="Quản lý thông tin cá nhân">
+          <span class="user-avatar" id="studio-avatar">U</span>
+          <div class="user-meta">
+            <strong id="studio-user-name">Đang xác thực...</strong>
+            <small id="studio-user-email"></small>
+          </div>
+        </div>
+        <div class="user-strip-actions">
+          <a href="admin.html" id="btn-studio-admin" class="btn btn-sm btn-ghost hidden" title="Quản trị hệ thống">🛡️</a>
+          <button id="btn-studio-profile" class="btn btn-sm btn-ghost" title="Thông tin cá nhân">👤</button>
+          <a href="/" class="btn btn-sm btn-ghost" title="Về trang chủ">🏠</a>
+          <button id="btn-studio-logout" class="btn btn-sm btn-ghost" title="Đăng xuất">🚪</button>
+        </div>
+      </div>
+
+      <!-- TOP-LEFT: Webcam & Hand Recognition -->
+      <section class="panel webcam-panel" aria-label="Webcam nhận diện cử chỉ">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="dot" id="cam-dot"></span>
+            <span>Webcam nhận diện</span>
+          </div>
+          <div class="header-actions">
+            <span class="fps-pill" id="cam-fps">OFF</span>
+            <button id="btn-cam" class="btn btn-sm btn-primary" title="Bật/Tắt Camera (Phím C)">Bật Camera</button>
+          </div>
+        </div>
+
+        <div class="webcam-stage">
+          <video id="webcam-video" autoplay muted playsinline></video>
+          <canvas id="webcam-canvas"></canvas>
+          <div id="webcam-placeholder" class="webcam-placeholder">
+            <div class="cam-icon">📷</div>
+            <div id="webcam-status-text">Nhấn <strong>Bật Camera</strong> để điều khiển bằng tay</div>
+          </div>
+          <div class="gesture-hud">
+            <div class="gesture-badge" id="gesture-badge">Chưa bật camera</div>
+            <div class="gesture-progress"><div class="gesture-progress-bar" id="gesture-progress-bar"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM-LEFT: Tools (Import PPTX, Slides, Gestures, Notes) -->
+      <section class="panel left-tools-panel" aria-label="Công cụ trình chiếu">
+        <div class="import-bar">
+          <input type="file" id="pptx-input" accept=".pptx" hidden>
+          <button id="btn-import" class="btn btn-accent btn-block">📂 Import file .PPTX</button>
+          <button id="btn-demo" class="btn btn-ghost btn-sm" title="Tải lại bộ slide mẫu">Mẫu</button>
+        </div>
+
+        <div class="deck-meta">
+          <span id="deck-name" class="deck-name" title="">SmartSlide Demo</span>
+          <span id="deck-count" class="deck-count">5 slides</span>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="slides" role="tab">Slides</button>
+          <button class="tab" data-tab="gestures" role="tab">Cử chỉ</button>
+          <button class="tab" data-tab="notes" role="tab">Ghi chú</button>
+        </div>
+
+        <div class="tab-content active" id="tab-slides">
+          <div id="slide-list" class="slide-list"></div>
+        </div>
+
+        <div class="tab-content" id="tab-gestures">
+          <div class="setting-row">
+            <label for="chk-gesture-enabled">Điều khiển cử chỉ</label>
+            <input type="checkbox" id="chk-gesture-enabled" checked>
+          </div>
+          <div class="setting-row">
+            <label for="sel-sensitivity">Độ nhạy nhận diện</label>
+            <select id="sel-sensitivity" class="select-sm">
+              <option value="standard">Tiêu chuẩn</option>
+              <option value="forgiving">Thoáng hơn (dễ nhận)</option>
+            </select>
+          </div>
+          <div class="gesture-guide">
+            <div class="guide-item"><span>🤟</span><div><strong>Giơ 3 ngón (trỏ-giữa-áp út) 0.35s</strong><small>Xác nhận từng bàn tay (tối đa 2 tay, rời khung tự hủy)</small></div></div>
+            <div class="guide-item"><span>👋←</span><div><strong>Vẫy trái (xòe tay)</strong><small>Slide tiếp theo</small></div></div>
+            <div class="guide-item"><span>👋→</span><div><strong>Vẫy phải (xòe tay)</strong><small>Slide trước đó</small></div></div>
+            <div class="guide-item"><span>🫰</span><div><strong>Búng tay</strong><small>Slide tiếp + hiệu ứng sáng</small></div></div>
+            <div class="guide-item"><span>✊</span><div><strong>Nắm tay (0.45s)</strong><small>Mở / Đóng Slide Sorter (4 slide/hàng)</small></div></div>
+            <div class="guide-item"><span>✌️</span><div><strong>Ký hiệu Peace (giữ 0.7s)</strong><small>Chọn slide trong Sorter hoặc kéo vùng khi phóng to</small></div></div>
+            <div class="guide-item"><span>🖐️</span><div><strong>Giơ 4 ngón (trừ ngón cái, 0.45s)</strong><small>Mở / Đóng Bảng vẽ trắng (Note/Board)</small></div></div>
+            <div class="guide-item"><span>🤙</span><div><strong>Giơ 1 ngón út (trong Bảng vẽ)</strong><small>Bút vẽ minh họa / viết thuật ngữ trực tiếp</small></div></div>
+            <div class="guide-item"><span>🧹</span><div><strong>Xòe bàn tay (trong Bảng vẽ)</strong><small>Tẩy hình tròn ở đầu 4 ngón tay — quét trúng nét nào xóa nét đó</small></div></div>
+            <div class="guide-item"><span>☝️</span><div><strong>Chỉ ngón trỏ</strong><small>Bật con trỏ Laser AI</small></div></div>
+            <div class="guide-item"><span>🙌</span><div><strong>Mở / khép 2 tay (đã xác nhận)</strong><small>Phóng to / Thu nhỏ slide</small></div></div>
+          </div>
+        </div>
+
+        <div class="tab-content" id="tab-notes">
+          <div id="speaker-notes" class="speaker-notes">Không có ghi chú cho slide này.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT COLUMN: Top Main Slide Stage (HDMI area) + Bottom Control Bar -->
+    <main class="right-column">
+      <!-- TOP-RIGHT: Main Slide Viewport (HDMI Output Area) -->
+      <section class="panel stage-panel" id="stage-panel" aria-label="Khu vực trình chiếu Slide">
+        <div id="slide-stage" class="slide-stage"></div>
+        <div id="action-toast" class="action-toast" aria-live="polite"></div>
+        <div class="hdmi-status-pill" id="hdmi-status-pill" title="Trạng thái màn hình trình chiếu HDMI">
+          <span class="dot"></span>
+          <span id="hdmi-status-text">HDMI: Chưa mở</span>
+        </div>
+      </section>
+
+      <!-- BOTTOM-RIGHT: Bottom Related Controls -->
+      <section class="panel bottom-tools-panel" aria-label="Thanh điều khiển trình chiếu">
+        <div class="control-group nav-group">
+          <button id="btn-prev" class="btn btn-icon" title="Slide trước (←)">◀</button>
+          <div class="slide-counter">
+            <strong id="cur-slide-num">1</strong><span>/</span><span id="total-slide-num">5</span>
+          </div>
+          <button id="btn-next" class="btn btn-icon" title="Slide tiếp (→ / Space)">▶</button>
+        </div>
+
+        <div class="control-group fx-group">
+          <label for="sel-transition" class="ctrl-label">Hiệu ứng</label>
+          <select id="sel-transition" class="select-ctrl"></select>
+        </div>
+
+        <div class="control-group tools-group">
+          <button id="btn-sorter" class="btn btn-tool" title="Hiển thị Slide Sorter 4 slide/hàng (Phím G hoặc Nắm tay)">⊞ Sorter</button>
+          <button id="btn-board" class="btn btn-tool" title="Mở / Đóng Bảng vẽ trắng (Phím W hoặc giơ 4 ngón)">📝 Bảng vẽ</button>
+          <button id="btn-laser" class="btn btn-tool" title="Bút Laser bằng chuột (Phím L)">🔴 Laser</button>
+          <button id="btn-zoom-out" class="btn btn-tool" title="Thu nhỏ (-)">➖</button>
+          <button id="btn-zoom-reset" class="btn btn-tool zoom-label" title="Đặt lại Zoom (0)">100%</button>
+          <button id="btn-zoom-in" class="btn btn-tool" title="Phóng to (+)">➕</button>
+          <button id="btn-blackout" class="btn btn-tool" title="Màn hình đen tạm nghỉ (Phím B)">⬛ Nghỉ</button>
+        </div>
+
+        <div class="control-group timer-group">
+          <span id="timer-display" class="timer-display">00:00</span>
+          <button id="btn-timer" class="btn btn-sm btn-ghost" title="Bắt đầu / Dừng đồng hồ">▶</button>
+          <button id="btn-timer-reset" class="btn btn-sm btn-ghost" title="Đặt lại đồng hồ">↺</button>
+        </div>
+
+        <div class="control-group output-group">
+          <button id="btn-fullscreen" class="btn btn-tool" title="Toàn màn hình chỉ khu vực Slide (Phím F)">⛶ Toàn màn</button>
+          <button id="btn-hdmi" class="btn btn-primary" title="Mở cửa sổ chỉ hiển thị Slide cho màn hình HDMI / Máy chiếu (Phím H)">📺 Xuất HDMI</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- STUDIO PROFILE MODAL -->
+  <div id="studio-profile-modal" class="studio-modal hidden" aria-hidden="true">
+    <div class="studio-modal-card">
+      <button id="btn-close-studio-profile" class="studio-modal-close" aria-label="Đóng">✕</button>
+      <div class="studio-prof-head">
+        <span class="user-avatar lg" id="sp-avatar">U</span>
+        <div>
+          <h3 id="sp-title-name">Thông tin cá nhân</h3>
+          <small id="sp-title-email"></small>
+        </div>
+      </div>
+      <div id="sp-msg" class="sp-alert hidden"></div>
+      <form id="sp-form" class="sp-form">
+        <div class="sp-row">
+          <label>Họ và tên<input type="text" id="sp-name" required minlength="2"></label>
+          <label>Vai trò<input type="text" id="sp-role" placeholder="Giảng viên, Sinh viên..."></label>
+        </div>
+        <label>Đơn vị / Tổ chức<input type="text" id="sp-org" placeholder="Trường học / Công ty..."></label>
+        <label>Giới thiệu ngắn<textarea id="sp-bio" rows="2"></textarea></label>
+        <div class="sp-colors" id="sp-colors">
+          <button type="button" class="sp-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
+          <button type="button" class="sp-dot" data-color="#10b981" style="background:#10b981"></button>
+          <button type="button" class="sp-dot" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+          <button type="button" class="sp-dot" data-color="#ec4899" style="background:#ec4899"></button>
+          <button type="button" class="sp-dot" data-color="#f59e0b" style="background:#f59e0b"></button>
+          <button type="button" class="sp-dot" data-color="#06b6d4" style="background:#06b6d4"></button>
+        </div>
+        <details class="sp-pw">
+          <summary>🔒 Đổi mật khẩu (tùy chọn)</summary>
+          <div class="sp-row" style="margin-top:8px">
+            <label>Mật khẩu hiện tại<input type="password" id="sp-cur-pw" autocomplete="current-password"></label>
+            <label>Mật khẩu mới<input type="password" id="sp-new-pw" minlength="6" autocomplete="new-password"></label>
+          </div>
+        </details>
+        <div class="sp-actions">
+          <button type="submit" class="btn btn-primary">💾 Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

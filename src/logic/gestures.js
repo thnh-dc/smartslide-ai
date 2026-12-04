@@ -2,7 +2,7 @@
 // 21 normalized landmarks. Port of wondersnap/gestures.py (same thresholds) + openness and peace sign.
 export const WRIST = 0, THUMB_TIP = 4, MIDDLE_MCP = 9, MIDDLE_TIP = 12;
 export const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18], MCPS = [5, 9, 13, 17];
-export const OPEN = 'open', FIST = 'fist', PEACE = 'peace', POINT = 'point', OTHER = 'other', NONE = 'none';
+export const OPEN = 'open', FOUR = 'four', FIST = 'fist', THREE = 'three', PEACE = 'peace', POINT = 'point', PINKY = 'pinky', OTHER = 'other', NONE = 'none';
 
 export const STANDARD = Object.freeze({
   extendedFingerRatio: 1.15,
@@ -38,11 +38,20 @@ export function classify(lm, profile = STANDARD) {
   if (!lm) return NONE;
   const ext = TIPS.map((t, i) => d(lm[t], lm[WRIST]) > d(lm[PIPS[i]], lm[WRIST]) * profile.extendedFingerRatio);
   const curled = TIPS.map((t, i) => d(lm[t], lm[WRIST]) < d(lm[MCPS[i]], lm[WRIST]) * profile.curledFingerRatio);
-  const thumbOut = d(lm[THUMB_TIP], lm[17]) > handScale(lm) * profile.openThumbRatio;  // thumb tip far from pinky base
+  const scale = handScale(lm);
+  const thumbToPinky = d(lm[THUMB_TIP], lm[17]) / scale;
+  const thumbMcpToPinky = d(lm[2], lm[17]) / scale;
+  const thumbToRing = d(lm[THUMB_TIP], lm[13]) / scale;
+  const thumbOut = thumbToPinky > Math.min(profile.openThumbRatio, 0.90);
+  // FOUR requires thumb clearly folded INWARD across the palm (closer to pinky base than thumb MCP)
+  const thumbTucked = thumbToPinky < 0.68 && thumbToRing < 0.55 && thumbToPinky < thumbMcpToPinky * 0.92;
   if (ext.every(Boolean) && thumbOut) return OPEN;
+  if (ext.every(Boolean) && thumbTucked) return FOUR;                     // 4 fingers up, thumb clearly tucked into palm
   if (curled.every(Boolean)) return FIST;
+  if (ext[0] && ext[1] && ext[2] && curled[3]) return THREE;              // 3 fingers: index + middle + ring up, pinky curled
   if (ext[0] && ext[1] && curled[2] && curled[3]) return PEACE;           // ✌ index + middle up
   if (ext[0] && curled[1] && curled[2] && curled[3]) return POINT;        // ☝ index finger only
+  if (curled[0] && curled[1] && curled[2] && ext[3]) return PINKY;        // pinky finger only
   return OTHER;
 }
 

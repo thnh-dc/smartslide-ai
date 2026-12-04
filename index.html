@@ -1,151 +1,240 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WonderSnap</title>
-  <meta name="description" content="Gesture-controlled 3D wonders, engines and cars made of glowing GPU particles.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2366e0ff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23ffd166'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <title>SmartSlide AI — Hệ Thống Trình Chiếu Slide Thông Minh Bằng Cử Chỉ Tay</title>
+  <link rel="stylesheet" href="home.css">
 </head>
 <body>
-  <canvas id="gl" aria-label="Particle scene"></canvas>
-  <canvas id="overlay" aria-hidden="true"></canvas>
-  <video id="cam" playsinline muted></video>
+  <header class="navbar">
+    <a class="brand" href="/">
+      <span class="brand-logo">✦</span>
+      <span>SmartSlide <strong>AI</strong></span>
+    </a>
 
-  <header class="brand">
-    <div class="logo" aria-hidden="true"><span></span></div>
-    <div>
-      <div class="brand-name">WonderSnap</div>
-      <div class="brand-sub">snap · form · explode — with your hand</div>
+    <nav class="nav-links">
+      <a href="#features">Tính năng</a>
+      <a href="#gestures">Cử chỉ tay</a>
+      <a href="#hdmi">Chế độ HDMI</a>
+    </nav>
+
+    <div class="nav-auth" id="nav-auth-guest">
+      <button id="btn-open-login" class="btn btn-ghost">Đăng nhập</button>
+      <button id="btn-open-register" class="btn btn-primary">Đăng ký bằng Email</button>
+    </div>
+
+    <div class="nav-auth hidden" id="nav-auth-user">
+      <button id="btn-open-profile" class="user-chip" title="Quản lý thông tin cá nhân">
+        <span class="avatar" id="nav-avatar">U</span>
+        <span class="user-chip-name" id="nav-username">Người dùng</span>
+      </button>
+      <a href="admin.html" id="nav-admin-link" class="btn btn-ghost hidden">🛡️ Quản trị</a>
+      <a href="studio.html" class="btn btn-accent">🚀 Vào trình chiếu</a>
+      <button id="btn-logout" class="btn btn-ghost">Đăng xuất</button>
     </div>
   </header>
 
-  <aside id="panel" class="panel glass">
-    <section class="now">
-      <div class="cat" id="cat">Wonders</div>
-      <h1 id="name">Turtle Tower</h1>
-      <p id="fact" class="fact"></p>
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-glow"></div>
+      <div class="hero-badge">AI HAND GESTURE · PPTX · HDMI DUAL-SCREEN</div>
+      <h1>Trình chiếu <span>không chạm</span><br>điều khiển hoàn toàn bằng cử chỉ tay</h1>
+      <p class="hero-sub">
+        Import trực tiếp file <strong>.PPTX</strong>, trình chiếu với 8 hiệu ứng 3D mượt mà,
+        bảng vẽ trắng thông minh, bút laser AI và tách biệt màn hình HDMI — chạy 100% bảo mật trên máy của bạn.
+      </p>
+      <div class="hero-cta">
+        <button id="btn-hero-start" class="btn btn-primary btn-lg">🚀 Bắt đầu trình chiếu ngay</button>
+        <button id="btn-hero-register" class="btn btn-ghost btn-lg">Tạo tài khoản miễn phí</button>
+      </div>
+      <div class="hero-note" id="hero-auth-note">
+        🔒 Vui lòng đăng ký tài khoản bằng email và đăng nhập để sử dụng hệ thống trình chiếu.
+      </div>
     </section>
 
-    <section class="status">
-      <div class="row">
-        <span class="k">Scene</span><span id="statePill" class="pill" data-state="idle">idle</span>
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="section-head">
+        <span class="kicker">TÍNH NĂNG NỔI BẬT</span>
+        <h2>Mọi công cụ cho bài thuyết trình chuyên nghiệp</h2>
       </div>
-      <div class="row">
-        <span class="k">Hand</span><span id="posePill" class="pill pose">no hand</span>
+      <div class="feature-grid">
+        <article class="f-card">
+          <div class="f-icon">📂</div>
+          <h3>Import trực tiếp .PPTX</h3>
+          <p>Đọc file PowerPoint trực tiếp trên trình duyệt, giữ nguyên bố cục, hình ảnh, bảng, màu sắc và ghi chú diễn giả.</p>
+        </article>
+        <article class="f-card">
+          <div class="f-icon">🎬</div>
+          <h3>8 Hiệu ứng chuyển cảnh 3D</h3>
+          <p>3D Cube, Card Flip, Depth Parallax, Zoom Glow, Split Curtain, Vortex Spin, Cinematic Fade và Auto Mix.</p>
+        </article>
+        <article class="f-card">
+          <div class="f-icon">🤖</div>
+          <h3>Khóa bàn tay thông minh</h3>
+          <p>Hỗ trợ tối đa 2 bàn tay, xác nhận độc lập bằng cử chỉ 3 ngón trong 0.35s — tránh nhiễu từ người xung quanh.</p>
+        </article>
+        <article class="f-card">
+          <div class="f-icon">📝</div>
+          <h3>Bảng vẽ trắng (Board)</h3>
+          <p>Giơ 4 ngón mở bảng vẽ, dùng 1 ngón út để vẽ minh họa, Peace chọn màu/cỡ nét và xòe tay để xóa.</p>
+        </article>
+        <article class="f-card">
+          <div class="f-icon">⊞</div>
+          <h3>Slide Sorter 4 cột</h3>
+          <p>Nắm tay mở lưới tổng quan 4 slide/hàng, dùng ký hiệu Peace nhắm và giữ 0.7s để nhảy thẳng đến slide bất kỳ.</p>
+        </article>
+        <article class="f-card" id="hdmi">
+          <div class="f-icon">📺</div>
+          <h3>Xuất màn hình HDMI riêng</h3>
+          <p>Laptop hiển thị webcam & công cụ điều khiển; màn hình HDMI chỉ hiển thị duy nhất khu vực slide và bảng vẽ.</p>
+        </article>
       </div>
-      <div class="sensitivity">
-        <div class="sensitivity-head">
-          <label class="k" for="gestureSensitivity">Gesture sensitivity</label>
-          <select id="gestureSensitivity" aria-describedby="gestureSensitivityHint">
-            <option value="standard" selected>Standard</option>
-            <option value="forgiving">More forgiving</option>
-          </select>
+    </section>
+
+    <!-- GESTURES -->
+    <section class="section" id="gestures">
+      <div class="section-head">
+        <span class="kicker">ĐIỀU KHIỂN BẰNG CỬ CHỈ</span>
+        <h2>Trực quan, chính xác và tự nhiên</h2>
+      </div>
+      <div class="gesture-strip">
+        <div class="g-pill"><span>🤟</span><strong>3 ngón (0.35s)</strong><small>Xác nhận tay</small></div>
+        <div class="g-pill"><span>👋</span><strong>Vẫy trái / phải</strong><small>Chuyển slide</small></div>
+        <div class="g-pill"><span>☝️</span><strong>Ngón trỏ</strong><small>Bút Laser AI</small></div>
+        <div class="g-pill"><span>✊</span><strong>Nắm tay</strong><small>Slide Sorter</small></div>
+        <div class="g-pill"><span>✌️</span><strong>Peace (0.7s)</strong><small>Chọn / Kéo vùng</small></div>
+        <div class="g-pill"><span>🖐️</span><strong>4 ngón (0.65s)</strong><small>Mở / Đóng Board</small></div>
+        <div class="g-pill"><span>🤙</span><strong>1 ngón út</strong><small>Vẽ trên Board</small></div>
+        <div class="g-pill"><span>🙌</span><strong>2 tay xác nhận</strong><small>Thu phóng slide</small></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>SmartSlide AI © 2026 — Hệ thống trình chiếu thông minh bằng cử chỉ bàn tay</span>
+  </footer>
+
+  <!-- AUTH MODAL (LOGIN / REGISTER) -->
+  <div id="auth-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card">
+      <button class="modal-close" data-close="auth-modal" aria-label="Đóng">✕</button>
+      <div class="modal-tabs">
+        <button class="m-tab active" data-auth-tab="login">Đăng nhập</button>
+        <button class="m-tab" data-auth-tab="register">Đăng ký bằng Email</button>
+      </div>
+
+      <div id="auth-error" class="form-alert error hidden"></div>
+
+      <!-- LOGIN FORM -->
+      <form id="form-login" class="auth-form">
+        <div class="field">
+          <label for="login-email">Email hoặc Tài khoản quản trị (ADMIN)</label>
+          <input type="text" id="login-email" required placeholder="ban@example.com hoặc ADMIN" autocomplete="username">
         </div>
-        <div id="gestureSensitivityHint" class="hint">More forgiving helps recognize less distinct hand poses.</div>
-      </div>
-      <div class="meter">
-        <div class="meter-head"><span class="k">Hand openness</span><b id="openPct">0%</b></div>
-        <div class="bar"><i id="openBar"></i></div>
-      </div>
-      <div id="explodeBox" class="meter explode" hidden>
-        <div class="meter-head"><span class="k">Exploded view</span><b id="explodePct">0%</b></div>
-        <input id="explodeSlider" type="range" min="0" max="100" value="0" aria-label="Exploded view amount">
-        <div class="hint">Open your hand to pull it apart · close it to assemble</div>
-      </div>
-    </section>
+        <div class="field">
+          <label for="login-password">Mật khẩu</label>
+          <input type="password" id="login-password" required placeholder="Nhập mật khẩu..." autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Đăng nhập & Vào trình chiếu</button>
+      </form>
 
-    <section>
-      <div class="k">Gestures</div>
-      <ul id="guide" class="guide"></ul>
-    </section>
-
-    <section class="buttons">
-      <button id="bSnap" title="Space">🫰 Snap</button>
-      <button id="bForm" title="F">✊ Form</button>
-      <button id="bOpen" title="O">✋ Release</button>
-      <button id="bNext" title="V / →">✌ Next</button>
-    </section>
-  </aside>
-
-  <div id="bigTitle" class="big-title"><div class="t"></div><div class="s"></div></div>
-
-  <nav id="catalog" class="catalog glass" aria-label="Models">
-    <div id="catTabs" class="tabs" role="tablist"></div>
-    <div id="catChips" class="chips"></div>
-  </nav>
-
-  <section id="partCard" class="part-card glass" hidden aria-live="polite">
-    <div class="phead"><i class="swatch"></i><span class="pname"></span><button id="partClose" class="x" title="Close (Esc)">✕</button></div>
-    <div class="pinfo"></div>
-    <div class="pmodel"></div>
-    <div class="pactions"><button id="partPull">🤏 Pull out</button><button id="partSpeak">🔊 Read aloud</button></div>
-    <div class="phint">Point ☝ at another part · pinch 🤏 to pull this one out</div>
-  </section>
-
-  <section id="quiz" class="quiz glass" hidden aria-live="polite">
-    <div class="q"></div><div class="qs"></div><div class="qf"></div>
-    <button id="quizStop" class="x" title="Stop quiz (Q)">✕</button>
-  </section>
-
-  <div class="top-right">
-    <div id="stats" class="stats glass"></div>
-    <div class="icons">
-      <button id="bCam" class="icon" title="Camera on/off (C)">📷</button>
-      <button id="bLabels" class="icon on" title="Part labels (L)">🏷️</button>
-      <button id="bRotate" class="icon on" title="Auto-rotate (R)">⟳</button>
-      <button id="bHandRot" class="icon on" title="Hand rotation: twist your hand to turn the model (G)">🔄</button>
-      <button id="bCut" class="icon" title="Cut-away cross-section (X)">✂</button>
-      <button id="bQuiz" class="icon" title="Quiz: find the part (Q)">🎓</button>
-      <button id="bVoice" class="icon" title="Voice commands + read aloud (M)">🎤</button>
-      <button id="bRec" class="icon" title="Record a video (K)">⏺</button>
-      <button id="bDemo" class="icon" title="Play demo (D)">▶</button>
-      <button id="bHelp" class="icon" title="Keyboard help (H)">?</button>
+      <!-- REGISTER FORM -->
+      <form id="form-register" class="auth-form hidden">
+        <div class="field">
+          <label for="reg-name">Họ và tên</label>
+          <input type="text" id="reg-name" required minlength="2" placeholder="Nguyễn Văn A" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="reg-email">Email</label>
+          <input type="email" id="reg-email" required placeholder="ban@example.com" autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="reg-org">Đơn vị / Trường học (tùy chọn)</label>
+          <input type="text" id="reg-org" placeholder="VD: Đại học Bách Khoa, Công ty ABC...">
+        </div>
+        <div class="field">
+          <label for="reg-password">Mật khẩu (tối thiểu 6 ký tự)</label>
+          <input type="password" id="reg-password" required minlength="6" placeholder="••••••••" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="reg-confirm">Nhập lại mật khẩu</label>
+          <input type="password" id="reg-confirm" required minlength="6" placeholder="••••••••" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-accent btn-full">Đăng ký tài khoản</button>
+      </form>
     </div>
   </div>
 
-  <div id="help" class="help glass" hidden>
-    <h2>Controls</h2>
-    <table>
-      <tr><td><kbd>Space</kbd></td><td>Snap — summon / dissolve</td></tr>
-      <tr><td><kbd>F</kbd> / <kbd>O</kbd></td><td>Fist (form) / Open hand (release)</td></tr>
-      <tr><td><kbd>V</kbd> <kbd>→</kbd> <kbd>←</kbd></td><td>Next / previous model</td></tr>
-      <tr><td><kbd>E</kbd> <kbd>↑</kbd> <kbd>↓</kbd> wheel</td><td>Exploded view (engines &amp; car)</td></tr>
-      <tr><td>twist hand</td><td>Rotate the model (raise / lower = tilt) · <kbd>G</kbd> on/off</td></tr>
-      <tr><td>☝ point · 🤏 pinch</td><td>Pick a part (or click it) · pull it out</td></tr>
-      <tr><td>🙌 two hands</td><td>Zoom (also <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd>, ctrl + wheel)</td></tr>
-      <tr><td><kbd>X</kbd> <kbd>,</kbd> <kbd>.</kbd></td><td>Cut-away slice (move hand / mouse)</td></tr>
-      <tr><td><kbd>Q</kbd> <kbd>M</kbd> <kbd>K</kbd> <kbd>I</kbd></td><td>Quiz · voice · record video · describe part</td></tr>
-      <tr><td>drag</td><td>Rotate the model</td></tr>
-      <tr><td><kbd>R</kbd> <kbd>L</kbd> <kbd>T</kbd></td><td>Auto-rotate · labels · trails</td></tr>
-      <tr><td><kbd>C</kbd> <kbd>D</kbd> <kbd>H</kbd></td><td>Camera · demo · this help</td></tr>
-    </table>
-  </div>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <div id="start" class="start">
-    <div class="start-card glass">
-      <div class="logo big" aria-hidden="true"><span></span></div>
-      <h1>WonderSnap</h1>
-      <p>Glowing 3D wonders, the human body (brain, beating heart, breathing lungs, eye, ear, skeleton…), DNA, a cell, engines, vehicles and machines made of up to a quarter-million light particles — controlled by your hand in front of the webcam.</p>
-      <ol class="steps">
-        <li><b>Snap</b> your fingers to summon the particles.</li>
-        <li>Make a <b>fist</b> to form a wonder, engine or car.</li>
-        <li><b>Open</b> your hand: wonders morph to the next one — organs, engines and the car <b>explode</b> to show every part inside, named with what it does. Close your hand to put it back together.</li>
-        <li><b>Twist</b> your hand to turn the model, raise or lower it to tilt; <b>two hands</b> zoom.</li>
-        <li><b>Point</b> ☝ at a part to learn what it does, <b>pinch</b> 🤏 to pull it out. Try the 🎓 quiz, 🎤 voice, ✂ cut-away and ⏺ recording.</li>
-        <li>Show <b>✌</b> to jump to the next model.</li>
-      </ol>
-      <div class="start-buttons">
-        <button id="bStartCam" class="primary">Start with camera</button>
-        <button id="bStartNoCam">Continue without camera</button>
+  <!-- PROFILE MANAGEMENT MODAL -->
+  <div id="profile-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-wide">
+      <button class="modal-close" data-close="profile-modal" aria-label="Đóng">✕</button>
+      <div class="profile-head">
+        <div class="avatar avatar-lg" id="prof-avatar-preview">U</div>
+        <div>
+          <h2 id="prof-title-name">Thông tin cá nhân</h2>
+          <p id="prof-title-email" class="muted">email@example.com</p>
+        </div>
       </div>
-      <p id="startMsg" class="start-msg"></p>
+
+      <div id="profile-msg" class="form-alert hidden"></div>
+
+      <form id="form-profile" class="auth-form">
+        <div class="field-row">
+          <div class="field">
+            <label for="prof-name">Họ và tên</label>
+            <input type="text" id="prof-name" required minlength="2">
+          </div>
+          <div class="field">
+            <label for="prof-role">Vai trò / Chức danh</label>
+            <input type="text" id="prof-role" placeholder="VD: Giảng viên, Sinh viên, Diễn giả...">
+          </div>
+        </div>
+        <div class="field">
+          <label for="prof-org">Đơn vị / Tổ chức</label>
+          <input type="text" id="prof-org" placeholder="Tên trường học hoặc công ty...">
+        </div>
+        <div class="field">
+          <label for="prof-bio">Giới thiệu ngắn</label>
+          <textarea id="prof-bio" rows="2" placeholder="Ghi chú cá nhân..."></textarea>
+        </div>
+        <div class="field">
+          <label>Màu ảnh đại diện</label>
+          <div class="color-picker" id="prof-colors">
+            <button type="button" class="c-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
+            <button type="button" class="c-dot" data-color="#10b981" style="background:#10b981"></button>
+            <button type="button" class="c-dot" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+            <button type="button" class="c-dot" data-color="#ec4899" style="background:#ec4899"></button>
+            <button type="button" class="c-dot" data-color="#f59e0b" style="background:#f59e0b"></button>
+            <button type="button" class="c-dot" data-color="#06b6d4" style="background:#06b6d4"></button>
+          </div>
+        </div>
+
+        <details class="pw-section">
+          <summary>🔒 Đổi mật khẩu (tùy chọn)</summary>
+          <div class="field-row" style="margin-top:10px">
+            <div class="field">
+              <label for="prof-cur-pw">Mật khẩu hiện tại</label>
+              <input type="password" id="prof-cur-pw" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="prof-new-pw">Mật khẩu mới (>= 6 ký tự)</label>
+              <input type="password" id="prof-new-pw" minlength="6" autocomplete="new-password">
+            </div>
+          </div>
+        </details>
+
+        <div class="profile-actions">
+          <button type="submit" class="btn btn-primary">💾 Lưu thay đổi</button>
+          <a href="studio.html" class="btn btn-accent">🚀 Vào trình chiếu</a>
+        </div>
+      </form>
     </div>
   </div>
 
-  <script type="module" src="src/app.js"></script>
+  <script type="module" src="src/home.js"></script>
 </body>
 </html>

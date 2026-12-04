@@ -1,22 +1,19 @@
 {
-  "name": "wondersnap",
+  "name": "smart-slide-gesture",
   "version": "1.0.0",
-  "description": "Gesture-controlled 3D wonders, engines and cars made of glowing GPU particles (MediaPipe + WebGL2).",
+  "description": "Smart slide presentation controller with PPTX import, 3D transitions, HDMI presenter mode, and MediaPipe hand gesture recognition.",
   "type": "module",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "playwright test",
-    "test:report": "playwright show-report"
+    "build": "node scripts/build.mjs"
   },
-  "keywords": ["mediapipe", "webgl2", "particles", "hand-tracking", "gestures"],
+  "keywords": ["pptx", "slides", "presentation", "mediapipe", "hand-tracking", "gestures"],
   "license": "MIT",
   "dependencies": {
-    "@mediapipe/tasks-vision": "^1.0.1"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@mediapipe/tasks-vision": "^1.0.1",
+    "jszip": "^3.10.1"
   }
 }
