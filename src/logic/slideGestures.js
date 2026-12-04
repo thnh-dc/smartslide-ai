@@ -10,6 +10,7 @@
 import {
   classify,
   openness,
+  handScale,
   GESTURE_PROFILES,
   PoseDebouncer,
   SnapDetector,
@@ -81,6 +82,9 @@ export class SlideGestureController {
     this._peaceX = 0.5; this._peaceY = 0.5; this._peaceInit = false;
     this._pinkyX = 0.5; this._pinkyY = 0.5; this._pinkyInit = false; this._pinkyLastAt = -1;
     this._eraserX = 0.5; this._eraserY = 0.5; this._eraserInit = false; this._eraserLastAt = -1;
+
+    // Real-time Pinhole Camera distance estimate (meters) for auto-tuning alpha, reach box & grace
+    this.distanceM = 0.8;
 
     // Two-hand zoom tracking (only when 2 confirmed hands are present)
     this._twoHandBaseDist = null;
@@ -319,7 +323,26 @@ export class SlideGestureController {
     // 4) PRIMARY CONFIRMED HAND gestures
     const primaryIdx = confirmedIndices[0];
     const lm = list[primaryIdx];
-    const rawPose = classify(lm, this.profile);
+
+    // Estimate presenter distance (meters) via Pinhole Camera Model (face width preferred, handScale fallback)
+    const rawDist = (ownerFace && ownerFace.w > 0.02)
+      ? (0.125 / ownerFace.w)
+      : (0.075 / Math.max(0.02, handScale(lm)));
+    const clampedDist = Math.max(0.35, Math.min(3.0, rawDist));
+    this.distanceM += (clampedDist - this.distanceM) * 0.14;
+
+    // Distance-adaptive parameters (farFactor: 0.0 at <=0.5m close .. 1.0 at >=2.2m far)
+    const farFactor = clamp01((this.distanceM - 0.5) / 1.7);
+    const dynMinA = 0.28 + farFactor * 0.24;            // 0.28 (close) -> 0.52 (far)
+    const dynMaxA = 0.76 + farFactor * 0.16;            // 0.76 (close) -> 0.92 (far)
+    const dynGraceS = 0.18 + farFactor * 0.12;          // 0.18s (close) -> 0.30s (far)
+    const reachSpan = 0.76 - farFactor * 0.26;          // 0.76 (close) -> 0.50 (far)
+    const reachCenterX = ownerFace ? Math.max(0.25, Math.min(0.75, ownerFace.x + ownerFace.w * 0.5)) : 0.5;
+    const mapX = (x) => clamp01((x - (reachCenterX - reachSpan * 0.5)) / reachSpan);
+    const mapY = (y) => clamp01((y - (0.5 - reachSpan * 0.5)) / reachSpan);
+    const activeProfile = this.distanceM >= 1.15 ? GESTURE_PROFILES.forgiving : this.profile;
+
+    const rawPose = classify(lm, activeProfile);
     const [stablePose] = this.debouncer.update(rawPose);
     pose = stablePose;
 
@@ -362,19 +385,19 @@ export class SlideGestureController {
       stablePose === PEACE || stablePose === POINT || stablePose === OK || stablePose === THUMB_SIDE;
     const pinkyActive =
       stablePose === PINKY || rawPose === PINKY ||
-      (boardOpen && this._pinkyInit && !isDistinctOtherPose && (t - this._pinkyLastAt) <= MOTION_GRACE_S);
+      (boardOpen && this._pinkyInit && !isDistinctOtherPose && (t - this._pinkyLastAt) <= dynGraceS);
 
     if (pinkyActive) {
       if (stablePose === PINKY || rawPose === PINKY) this._pinkyLastAt = t;
-      const tx = clamp01((lm[PINKY_TIP][0] - 0.12) / 0.76);
-      const ty = clamp01((lm[PINKY_TIP][1] - 0.12) / 0.76);
+      const tx = mapX(lm[PINKY_TIP][0]);
+      const ty = mapY(lm[PINKY_TIP][1]);
       if (!this._pinkyInit) {
         this._pinkyX = tx;
         this._pinkyY = ty;
         this._pinkyInit = true;
       } else {
-        this._pinkyX = adaptiveSmooth(this._pinkyX, tx, 0.42, 0.85);
-        this._pinkyY = adaptiveSmooth(this._pinkyY, ty, 0.42, 0.85);
+        this._pinkyX = adaptiveSmooth(this._pinkyX, tx, dynMinA + 0.08, dynMaxA);
+        this._pinkyY = adaptiveSmooth(this._pinkyY, ty, dynMinA + 0.08, dynMaxA);
       }
       pinky = { active: true, x: this._pinkyX, y: this._pinkyY };
       badge = boardOpen ? 'Đang vẽ bằng ngón út...' : 'Ngón út (mở bảng vẽ bằng 4 ngón để vẽ)';
@@ -382,7 +405,7 @@ export class SlideGestureController {
       this._peaceInit = false;
       this._laserInit = false;
       this._eraserInit = false;
-      return { events, laser, peace, pinky, eraser, zoom, badge, pose: PINKY, holdProgress: 0, confirmedIndices, armingIndex };
+      return { events, laser, peace, pinky, eraser, zoom, badge, pose: PINKY, holdProgress: 0, confirmedIndices, armingIndex, distanceM: this.distanceM };
     } else {
       this._pinkyInit = false;
     }
@@ -390,26 +413,26 @@ export class SlideGestureController {
     // Point gesture -> Smooth Laser Pointer (works on both slides and Whiteboard!)
     const laserActive =
       stablePose === POINT || rawPose === POINT ||
-      (this._laserInit && !isDistinctOtherPose && rawPose !== PINKY && (t - this._laserLastAt) <= MOTION_GRACE_S);
+      (this._laserInit && !isDistinctOtherPose && rawPose !== PINKY && (t - this._laserLastAt) <= dynGraceS);
 
     if (laserActive) {
       if (stablePose === POINT || rawPose === POINT) this._laserLastAt = t;
-      const tx = clamp01((lm[INDEX_TIP][0] - 0.14) / 0.72);
-      const ty = clamp01((lm[INDEX_TIP][1] - 0.14) / 0.72);
+      const tx = mapX(lm[INDEX_TIP][0]);
+      const ty = mapY(lm[INDEX_TIP][1]);
       if (!this._laserInit) {
         this._laserX = tx;
         this._laserY = ty;
         this._laserInit = true;
       } else {
-        this._laserX = adaptiveSmooth(this._laserX, tx, 0.34, 0.82);
-        this._laserY = adaptiveSmooth(this._laserY, ty, 0.34, 0.82);
+        this._laserX = adaptiveSmooth(this._laserX, tx, dynMinA, dynMaxA);
+        this._laserY = adaptiveSmooth(this._laserY, ty, dynMinA, dynMaxA);
       }
       laser = { active: true, x: this._laserX, y: this._laserY };
       badge = 'Con trỏ Laser đang bật';
       this._fistSince = null;
       this._peaceInit = false;
       this._eraserInit = false;
-      return { events, laser, peace, pinky, eraser, zoom, badge, pose: POINT, holdProgress: 0, confirmedIndices, armingIndex };
+      return { events, laser, peace, pinky, eraser, zoom, badge, pose: POINT, holdProgress: 0, confirmedIndices, armingIndex, distanceM: this.distanceM };
     } else {
       this._laserInit = false;
     }
@@ -442,25 +465,25 @@ export class SlideGestureController {
     //   - Open hand (5 fingers) -> Palm Eraser (sweep to erase drawn strokes)
     //   - Other poses pause slide-navigation gestures
     if (boardOpen) {
-      const eraserRaw = stablePose === OPEN || (openness(lm, this.profile) >= 0.55 && rawPose !== FOUR && rawPose !== THREE);
-      const eraserActive = eraserRaw || (this._eraserInit && !isDistinctOtherPose && rawPose !== PINKY && (t - this._eraserLastAt) <= MOTION_GRACE_S);
+      const eraserRaw = stablePose === OPEN || (openness(lm, activeProfile) >= 0.55 && rawPose !== FOUR && rawPose !== THREE);
+      const eraserActive = eraserRaw || (this._eraserInit && !isDistinctOtherPose && rawPose !== PINKY && (t - this._eraserLastAt) <= dynGraceS);
       if (eraserActive) {
         if (eraserRaw) this._eraserLastAt = t;
         const cx = (lm[8][0] + lm[12][0] + lm[16][0] + lm[20][0]) * 0.25;
         const cy = (lm[8][1] + lm[12][1] + lm[16][1] + lm[20][1]) * 0.25;
-        const tx = clamp01((cx - 0.12) / 0.76);
-        const ty = clamp01((cy - 0.12) / 0.76);
+        const tx = mapX(cx);
+        const ty = mapY(cy);
         if (!this._eraserInit) {
           this._eraserX = tx;
           this._eraserY = ty;
           this._eraserInit = true;
         } else {
-          this._eraserX = adaptiveSmooth(this._eraserX, tx, 0.42, 0.85);
-          this._eraserY = adaptiveSmooth(this._eraserY, ty, 0.42, 0.85);
+          this._eraserX = adaptiveSmooth(this._eraserX, tx, dynMinA + 0.08, dynMaxA);
+          this._eraserY = adaptiveSmooth(this._eraserY, ty, dynMinA + 0.08, dynMaxA);
         }
         eraser = { active: true, x: this._eraserX, y: this._eraserY };
         badge = 'Xòe tay: Quét qua nét vẽ để xóa';
-        return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'eraser', holdProgress: 0, confirmedIndices, armingIndex };
+        return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'eraser', holdProgress: 0, confirmedIndices, armingIndex, distanceM: this.distanceM };
       }
       this._eraserInit = false;
       badge = '📝 Bảng vẽ · 🤙 Ngón út vẽ · ☝️ Laser · ✋ Xòe xóa · 4 ngón đóng';

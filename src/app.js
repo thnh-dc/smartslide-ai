@@ -735,10 +735,11 @@ function runTrackingLoop() {
 
         const pill = el('face-id-pill');
         if (pill && faceAuth.ready) {
+          const distLabel = `~${(gestures.distanceM || 0.8).toFixed(1)}m`;
           pill.classList.toggle('verified', faceVerified);
           pill.textContent = faceVerified
-            ? `Face ID: ${faceScorePct}% (Đã khóa gương mặt)`
-            : `Face ID: ${faceScorePct}% (< 65%)`;
+            ? `Face ID: ${faceScorePct}% (Đã khóa · ${distLabel})`
+            : `Face ID: ${faceScorePct}% (< 65% · ${distLabel})`;
         }
       } else {
         faceVerified = false;
