@@ -60,11 +60,11 @@ function renderAuthState() {
     $('nav-studio-link')?.classList.toggle('hidden', isAdmin);
     heroRegister.classList.add('hidden');
     if (isAdmin) {
-      heroStart.textContent = '🛡️ Vào trang Quản trị';
-      heroNote.textContent = `🛡️ Đang đăng nhập với quyền Quản trị viên (${currentUser.username || currentUser.email}) — Chỉ sử dụng khu vực quản trị & thống kê.`;
+      heroStart.textContent = 'Vào trang Quản trị';
+      heroNote.textContent = `Đang đăng nhập với quyền Quản trị viên (${currentUser.username || currentUser.email}) — Chỉ sử dụng khu vực quản trị & thống kê.`;
     } else {
-      heroStart.textContent = '🚀 Bắt đầu trình chiếu ngay';
-      heroNote.textContent = `✅ Xin chào ${currentUser.fullName} (${currentUser.email}) — Bạn đã sẵn sàng trình chiếu!`;
+      heroStart.textContent = 'Bắt đầu trình chiếu ngay';
+      heroNote.textContent = `Xin chào ${currentUser.fullName} (${currentUser.email}) — Bạn đã sẵn sàng trình chiếu!`;
     }
   } else {
     navGuest.classList.remove('hidden');
@@ -72,8 +72,8 @@ function renderAuthState() {
     $('nav-admin-link')?.classList.add('hidden');
     $('nav-studio-link')?.classList.remove('hidden');
     heroRegister.classList.remove('hidden');
-    heroStart.textContent = '🚀 Bắt đầu trình chiếu ngay';
-    heroNote.textContent = '🔒 Vui lòng đăng ký tài khoản bằng email và đăng nhập để sử dụng hệ thống trình chiếu.';
+    heroStart.textContent = 'Bắt đầu trình chiếu ngay';
+    heroNote.textContent = 'Vui lòng đăng ký tài khoản bằng email và đăng nhập để sử dụng hệ thống trình chiếu.';
   }
 }
 
