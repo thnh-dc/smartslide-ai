@@ -412,6 +412,7 @@ export class SlideEngine {
   setBoardEraserCursor(active, xNorm = 0.5, yNorm = 0.5) {
     if (!active || !this.boardOpen) {
       this.boardEraserEl.classList.remove('active');
+      this._lastEraserPt = null;
       return;
     }
     this.boardEraserEl.style.left = `${(Math.max(0, Math.min(1, xNorm)) * 100).toFixed(2)}%`;
@@ -420,18 +421,35 @@ export class SlideEngine {
   }
 
   /**
-   * Erase any drawn stroke whose points are swept over by the circular palm eraser.
+   * Erase any drawn stroke swept over along the path from the previous eraser position
+   * to (xNorm, yNorm) so fast eraser sweeps never skip over strokes.
    */
-  boardEraseAt(xNorm, yNorm, radiusNorm = 0.045) {
-    if (!this.boardOpen || !this.boardStrokes.length) return false;
+  boardEraseAt(xNorm, yNorm, radiusNorm = 0.05) {
+    if (!this.boardOpen || !this.boardStrokes.length) {
+      this._lastEraserPt = [xNorm, yNorm];
+      return false;
+    }
+    const prev = this._lastEraserPt || [xNorm, yNorm];
+    this._lastEraserPt = [xNorm, yNorm];
+
+    // Sample 4 points along the sweep segment from prev -> current
+    const steps = 4;
+    const samples = [];
+    for (let s = 1; s <= steps; s++) {
+      const f = s / steps;
+      samples.push([prev[0] + (xNorm - prev[0]) * f, prev[1] + (yNorm - prev[1]) * f]);
+    }
+
     const aspect = this.boardCanvas.width / Math.max(1, this.boardCanvas.height);
     const r2 = radiusNorm * radiusNorm;
     const before = this.boardStrokes.length;
     this.boardStrokes = this.boardStrokes.filter((stroke) => {
       for (const pt of stroke.points || []) {
-        const dx = (pt[0] - xNorm) * aspect;
-        const dy = pt[1] - yNorm;
-        if (dx * dx + dy * dy <= r2) return false;
+        for (const [sx, sy] of samples) {
+          const dx = (pt[0] - sx) * aspect;
+          const dy = pt[1] - sy;
+          if (dx * dx + dy * dy <= r2) return false;
+        }
       }
       return true;
     });
