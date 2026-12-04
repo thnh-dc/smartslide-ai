@@ -233,6 +233,46 @@
     </div>
   </div>
 
+  <!-- FACE ENROLLMENT MODAL (3-5 PHOTOS) -->
+  <div id="studio-face-modal" class="studio-modal hidden" aria-hidden="true">
+    <div class="studio-modal-card face-modal-card">
+      <button id="btn-close-face-modal" class="studio-modal-close" aria-label="Đóng">✕</button>
+      <div class="studio-prof-head">
+        <div>
+          <h3 id="face-modal-title">Đăng ký dữ liệu gương mặt</h3>
+          <small>Chụp từ 3 đến 5 ảnh ở các góc mặt tự nhiên (nhìn thẳng, nghiêng nhẹ trái/phải)</small>
+        </div>
+      </div>
+
+      <div id="face-modal-msg" class="sp-alert hidden"></div>
+
+      <div class="face-cam-wrap">
+        <video id="face-enroll-video" autoplay muted playsinline></video>
+        <div class="face-guide-oval" aria-hidden="true"></div>
+      </div>
+
+      <div class="face-capture-bar">
+        <span id="face-capture-counter" class="face-counter-text">Đã chụp: 0 / 5 (còn thiếu 3 ảnh)</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" id="btn-face-reset-shots" class="btn btn-sm btn-ghost">Chụp lại</button>
+          <button type="button" id="btn-face-capture" class="btn btn-sm btn-primary">Chụp hình</button>
+        </div>
+      </div>
+
+      <div id="face-thumbs-row" class="face-thumbs-row"></div>
+
+      <label id="face-modal-pw-wrap" class="sp-form-label hidden" style="margin-top:8px">
+        Mật khẩu tài khoản (bắt buộc khi cập nhật)
+        <input type="password" id="face-modal-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+      </label>
+
+      <div class="sp-actions" style="margin-top:12px;gap:8px">
+        <button type="button" id="btn-cancel-face-modal" class="btn btn-ghost">Quay lại</button>
+        <button type="button" id="btn-face-confirm" class="btn btn-accent" disabled>Xác nhận đăng ký dữ liệu gương mặt</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PRESENTATION HISTORY MODAL -->
   <div id="studio-history-modal" class="studio-modal hidden" aria-hidden="true">
     <div class="studio-modal-card">

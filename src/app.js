@@ -936,48 +936,174 @@ function updateFaceEnrollUI() {
   }
 }
 
-el('btn-face-enroll')?.addEventListener('click', async () => {
-  const msg = el('sp-msg');
-  const alreadyHas = Boolean(currentUser?.hasFaceData);
-  const currentPassword = el('sp-face-pw')?.value || '';
-  if (alreadyHas && !currentPassword) {
-    if (msg) {
-      msg.textContent = 'Vui lòng nhập mật khẩu tài khoản để thay đổi dữ liệu gương mặt.';
-      msg.className = 'sp-alert err';
+// --- Interactive Face Enrollment Modal (3-5 photos) ---
+const faceModal = el('studio-face-modal');
+const faceEnrollVideo = el('face-enroll-video');
+const faceModalMsg = el('face-modal-msg');
+const faceCounterEl = el('face-capture-counter');
+const faceThumbsEl = el('face-thumbs-row');
+const btnFaceCapture = el('btn-face-capture');
+const btnFaceConfirm = el('btn-face-confirm');
+const btnFaceResetShots = el('btn-face-reset-shots');
+
+const FACE_MIN_SHOTS = 3;
+const FACE_MAX_SHOTS = 5;
+let faceEnrollStream = null;
+let faceCapturedShots = []; // [{ dataUrl, descriptor }]
+
+function setFaceModalAlert(text, type = 'err') {
+  if (!faceModalMsg) return;
+  if (!text) {
+    faceModalMsg.classList.add('hidden');
+    return;
+  }
+  faceModalMsg.textContent = text;
+  faceModalMsg.className = `sp-alert ${type}`;
+}
+
+function renderFaceEnrollmentSlots() {
+  const count = faceCapturedShots.length;
+  const missing = Math.max(0, FACE_MIN_SHOTS - count);
+  if (faceCounterEl) {
+    faceCounterEl.textContent = missing > 0
+      ? `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (còn thiếu ${missing} ảnh)`
+      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ điều kiện xác nhận)`;
+  }
+  if (btnFaceCapture) btnFaceCapture.disabled = count >= FACE_MAX_SHOTS;
+  if (btnFaceConfirm) btnFaceConfirm.disabled = count < FACE_MIN_SHOTS;
+
+  if (!faceThumbsEl) return;
+  faceThumbsEl.innerHTML = '';
+  for (let i = 0; i < FACE_MAX_SHOTS; i++) {
+    const slot = document.createElement('div');
+    const shot = faceCapturedShots[i];
+    slot.className = 'face-thumb-slot' + (shot ? ' filled' : '');
+    if (shot) {
+      slot.innerHTML = `<img src="${shot.dataUrl}" alt="Ảnh ${i + 1}"><button type="button" class="face-thumb-del" data-idx="${i}" title="Xóa ảnh này">×</button>`;
+      slot.querySelector('.face-thumb-del').addEventListener('click', () => {
+        faceCapturedShots.splice(i, 1);
+        renderFaceEnrollmentSlots();
+      });
+    } else {
+      slot.textContent = i < FACE_MIN_SHOTS ? `Ảnh ${i + 1}*` : `Ảnh ${i + 1}`;
     }
+    faceThumbsEl.appendChild(slot);
+  }
+}
+
+async function openFaceEnrollModal() {
+  closeStudioProfile();
+  faceCapturedShots = [];
+  setFaceModalAlert('');
+  const alreadyHas = Boolean(currentUser?.hasFaceData);
+  if (el('face-modal-title')) {
+    el('face-modal-title').textContent = alreadyHas ? 'Cập nhật dữ liệu gương mặt' : 'Đăng ký dữ liệu gương mặt';
+  }
+  if (btnFaceConfirm) {
+    btnFaceConfirm.textContent = alreadyHas
+      ? 'Xác nhận cập nhật dữ liệu gương mặt'
+      : 'Xác nhận đăng ký dữ liệu gương mặt';
+  }
+  el('face-modal-pw-wrap')?.classList.toggle('hidden', !alreadyHas);
+  if (el('face-modal-pw')) el('face-modal-pw').value = el('sp-face-pw')?.value || '';
+
+  renderFaceEnrollmentSlots();
+  faceModal.classList.remove('hidden');
+  faceModal.setAttribute('aria-hidden', 'false');
+
+  try {
+    if (camera.running && camera.stream) {
+      faceEnrollVideo.srcObject = camera.stream;
+    } else {
+      faceEnrollStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: false,
+      });
+      faceEnrollVideo.srcObject = faceEnrollStream;
+    }
+    await faceEnrollVideo.play();
+    setFaceModalAlert('Đang chuẩn bị mô hình nhận diện gương mặt...', 'ok');
+    await faceAuth.init();
+    setFaceModalAlert('');
+  } catch (err) {
+    setFaceModalAlert(`Không thể khởi tạo camera/mô hình: ${err.message || err}`, 'err');
+  }
+}
+
+function closeFaceEnrollModal() {
+  if (faceEnrollStream) {
+    faceEnrollStream.getTracks().forEach((t) => t.stop());
+    faceEnrollStream = null;
+  }
+  if (faceEnrollVideo) faceEnrollVideo.srcObject = null;
+  faceModal?.classList.add('hidden');
+  faceModal?.setAttribute('aria-hidden', 'true');
+}
+
+el('btn-face-enroll')?.addEventListener('click', openFaceEnrollModal);
+el('btn-close-face-modal')?.addEventListener('click', () => { closeFaceEnrollModal(); openStudioProfile(); });
+el('btn-cancel-face-modal')?.addEventListener('click', () => { closeFaceEnrollModal(); openStudioProfile(); });
+faceModal?.addEventListener('click', (e) => {
+  if (e.target === faceModal) { closeFaceEnrollModal(); openStudioProfile(); }
+});
+
+btnFaceResetShots?.addEventListener('click', () => {
+  faceCapturedShots = [];
+  setFaceModalAlert('');
+  renderFaceEnrollmentSlots();
+});
+
+btnFaceCapture?.addEventListener('click', async () => {
+  if (faceCapturedShots.length >= FACE_MAX_SHOTS) return;
+  setFaceModalAlert('');
+  btnFaceCapture.disabled = true;
+  const prevLabel = btnFaceCapture.textContent;
+  btnFaceCapture.textContent = 'Đang xử lý...';
+  try {
+    if (!faceAuth.ready) await faceAuth.init();
+    const box = await faceAuth.detectFace(faceEnrollVideo);
+    if (!box) throw new Error('Không phát hiện rõ gương mặt. Hãy nhìn thẳng vào khung tròn và đủ ánh sáng.');
+    const descriptor = await faceAuth.extractEmbedding(faceEnrollVideo, box);
+    if (!descriptor) throw new Error('Không thể trích xuất đặc trưng gương mặt.');
+
+    // Capture mirrored thumbnail preview
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 160;
+    const ctx = c.getContext('2d');
+    const vw = faceEnrollVideo.videoWidth || 640;
+    const vh = faceEnrollVideo.videoHeight || 480;
+    const side = Math.min(vw, vh);
+    const sx = (vw - side) * 0.5;
+    const sy = (vh - side) * 0.5;
+    ctx.translate(160, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(faceEnrollVideo, sx, sy, side, side, 0, 0, 160, 160);
+
+    faceCapturedShots.push({ dataUrl: c.toDataURL('image/jpeg', 0.8), descriptor });
+    renderFaceEnrollmentSlots();
+  } catch (err) {
+    setFaceModalAlert(err.message || String(err), 'err');
+  } finally {
+    btnFaceCapture.textContent = prevLabel;
+    btnFaceCapture.disabled = faceCapturedShots.length >= FACE_MAX_SHOTS;
+  }
+});
+
+btnFaceConfirm?.addEventListener('click', async () => {
+  if (faceCapturedShots.length < FACE_MIN_SHOTS) return;
+  const alreadyHas = Boolean(currentUser?.hasFaceData);
+  const currentPassword = el('face-modal-pw')?.value || '';
+  if (alreadyHas && !currentPassword) {
+    setFaceModalAlert('Vui lòng nhập mật khẩu tài khoản để xác nhận cập nhật dữ liệu gương mặt.', 'err');
     return;
   }
 
-  let tempStream = null;
-  let sourceVideo = videoEl;
-  const btn = el('btn-face-enroll');
-  btn.disabled = true;
+  btnFaceConfirm.disabled = true;
+  const prevLabel = btnFaceConfirm.textContent;
+  btnFaceConfirm.textContent = 'Đang lưu...';
   try {
-    if (!camera.running) {
-      btn.textContent = 'Đang mở camera...';
-      tempStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
-      sourceVideo = document.createElement('video');
-      sourceVideo.srcObject = tempStream;
-      sourceVideo.muted = true;
-      sourceVideo.playsInline = true;
-      await sourceVideo.play();
-      await new Promise((r) => setTimeout(r, 400));
-    }
-
-    btn.textContent = 'Đang tải mô hình...';
-    await faceAuth.init();
-    const descriptors = [];
-    for (let i = 0; i < 3; i++) {
-      btn.textContent = `Đang chụp mẫu ${i + 1}/3...`;
-      const box = await faceAuth.detectFace(sourceVideo);
-      if (!box) throw new Error('Không phát hiện rõ gương mặt trong webcam. Hãy nhìn thẳng vào camera.');
-      const emb = await faceAuth.extractEmbedding(sourceVideo, box);
-      if (!emb) throw new Error('Không thể trích xuất đặc trưng gương mặt.');
-      descriptors.push(emb);
-      await new Promise((r) => setTimeout(r, 320));
-    }
-
-    btn.textContent = 'Đang lưu...';
+    const descriptors = faceCapturedShots.map((s) => s.descriptor);
     const res = await fetch('/api/auth/face', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -986,25 +1112,16 @@ el('btn-face-enroll')?.addEventListener('click', async () => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
     currentUser = data.user;
-    if (el('sp-face-pw')) el('sp-face-pw').value = '';
     faceLastVerifiedAt = performance.now() / 1000;
     faceScorePct = 100;
     updateFaceEnrollUI();
-    if (msg) {
-      msg.textContent = 'Đã lưu dữ liệu gương mặt vào tài khoản thành công.';
-      msg.className = 'sp-alert ok';
-    }
-    showToast('Đã đăng ký gương mặt thành công.');
+    closeFaceEnrollModal();
+    showToast(`Đã lưu ${descriptors.length} ảnh gương mặt vào tài khoản thành công.`);
   } catch (err) {
-    if (msg) {
-      msg.textContent = err.message || String(err);
-      msg.className = 'sp-alert err';
-    }
-    showToast(`Lỗi đăng ký gương mặt: ${err.message || err}`);
+    setFaceModalAlert(err.message || String(err), 'err');
+    btnFaceConfirm.disabled = false;
   } finally {
-    if (tempStream) tempStream.getTracks().forEach((t) => t.stop());
-    btn.disabled = false;
-    updateFaceEnrollUI();
+    btnFaceConfirm.textContent = prevLabel;
   }
 });
 
