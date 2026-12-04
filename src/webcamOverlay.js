@@ -27,6 +27,7 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
 
   // Draw Face Recognition HUD bounding boxes for all detected faces
   const faceList = Array.isArray(facesInfo) ? facesInfo : (facesInfo ? [facesInfo] : []);
+  let verifiedFaceRect = null;
   for (const faceInfo of faceList) {
     if (!faceInfo || !faceInfo.box) continue;
     const b = faceInfo.box;
@@ -37,6 +38,7 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
     const fh = Math.min(h - fy0 - 2, b.h * h);
     const fx1 = fx0 + fw;
     const fy1 = fy0 + fh;
+    if (faceInfo.verified) verifiedFaceRect = { x0: fx0, y0: fy0, w: fw, h: fh, cx: fx0 + fw * 0.5, by: fy1 };
     const corner = Math.min(16 * dpr, fw * 0.24, fh * 0.24);
     const fColor = faceInfo.verified ? '#34d399' : '#f87171';
 
@@ -93,6 +95,53 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
   ctx.lineJoin = 'round';
 
   const maxHands = Math.min(2, hands.length);
+
+  // Draw futuristic spatial association link: Face -> Neck -> Shoulder -> Hand Wrist (for verified owner)
+  if (verifiedFaceRect && confirmedSet.size > 0) {
+    const f = verifiedFaceRect;
+    const chinX = f.cx;
+    const chinY = f.by;
+    const neckX = f.cx;
+    const neckY = Math.min(h - 4, f.by + f.h * 0.28);
+
+    ctx.save();
+    for (let hIdx = 0; hIdx < maxHands; hIdx++) {
+      if (!confirmedSet.has(hIdx)) continue;
+      const wristX = hands[hIdx][0][0] * w;
+      const wristY = hands[hIdx][0][1] * h;
+      const side = wristX >= neckX ? 1 : -1;
+      const shX = Math.max(4, Math.min(w - 4, neckX + side * f.w * 0.85));
+      const shY = Math.min(h - 4, f.by + f.h * 0.48);
+
+      // Dashed neon tech line: Face -> Neck -> Shoulder -> Wrist
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+      ctx.lineWidth = 1.15 * dpr;
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 6 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(chinX, chinY);
+      ctx.lineTo(neckX, neckY);
+      ctx.lineTo(shX, shY);
+      ctx.lineTo(wristX, wristY);
+      ctx.stroke();
+
+      // Micro tech nodes at Neck & Shoulder
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
+      for (const [nx, ny] of [[neckX, neckY], [shX, shY]]) {
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2.4 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.0 * dpr;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   for (let hIdx = 0; hIdx < maxHands; hIdx++) {
     const lm = hands[hIdx];
     const isConfirmed = confirmedSet.has(hIdx);
