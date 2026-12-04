@@ -72,6 +72,7 @@ let faceVerified = false;
 let faceLastVerifiedAt = 0;
 let faceLastCheckAt = 0;
 let faceCheckBusy = false;
+let lastFaceBox = null;
 
 // App state
 let deck = null;
@@ -608,6 +609,7 @@ function runTrackingLoop() {
           (async () => {
             try {
               const box = await faceAuth.detectFace(videoEl);
+              lastFaceBox = box;
               if (box) {
                 const emb = await faceAuth.extractEmbedding(videoEl, box);
                 faceScorePct = faceAuth.matchScorePct(emb, currentUser.faceDescriptors);
@@ -636,10 +638,14 @@ function runTrackingLoop() {
         }
       } else {
         faceVerified = false;
+        lastFaceBox = null;
       }
 
       const res = gestures.update(hands, t, currentZoom, boardOpen, faceVerified);
-      drawHandSkeleton(canvasEl, hands, res.pose, res.confirmedIndices, res.armingIndex);
+      const faceInfo = lastFaceBox
+        ? { box: lastFaceBox, scorePct: faceScorePct, verified: faceVerified, label: currentUser?.fullName || 'USER' }
+        : null;
+      drawHandSkeleton(canvasEl, hands, res.pose, res.confirmedIndices, res.armingIndex, faceInfo);
 
       gestureBadge.textContent = res.badge;
       gestureProgressBar.style.width = `${Math.round((res.holdProgress || 0) * 100)}%`;
@@ -915,12 +921,14 @@ function updateFaceEnrollUI() {
   const tag = el('face-enroll-status');
   const delBtn = el('btn-face-delete');
   const enrollBtn = el('btn-face-enroll');
+  const pwWrap = el('face-pw-wrap');
   const pill = el('face-id-pill');
   if (tag) {
     tag.textContent = has ? `Đã đăng ký (${currentUser.faceDescriptors.length} mẫu)` : 'Chưa đăng ký';
     tag.classList.toggle('ready', has);
   }
   if (delBtn) delBtn.classList.toggle('hidden', !has);
+  if (pwWrap) pwWrap.classList.toggle('hidden', !has);
   if (enrollBtn) enrollBtn.textContent = has ? 'Cập nhật gương mặt' : 'Đăng ký gương mặt';
   if (pill && !has) {
     pill.classList.remove('verified');
@@ -929,22 +937,41 @@ function updateFaceEnrollUI() {
 }
 
 el('btn-face-enroll')?.addEventListener('click', async () => {
-  if (!camera.running) {
-    showToast('Vui lòng bật Camera trước khi đăng ký gương mặt.');
+  const msg = el('sp-msg');
+  const alreadyHas = Boolean(currentUser?.hasFaceData);
+  const currentPassword = el('sp-face-pw')?.value || '';
+  if (alreadyHas && !currentPassword) {
+    if (msg) {
+      msg.textContent = 'Vui lòng nhập mật khẩu tài khoản để thay đổi dữ liệu gương mặt.';
+      msg.className = 'sp-alert err';
+    }
     return;
   }
+
+  let tempStream = null;
+  let sourceVideo = videoEl;
   const btn = el('btn-face-enroll');
   btn.disabled = true;
-  const oldLabel = btn.textContent;
   try {
+    if (!camera.running) {
+      btn.textContent = 'Đang mở camera...';
+      tempStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+      sourceVideo = document.createElement('video');
+      sourceVideo.srcObject = tempStream;
+      sourceVideo.muted = true;
+      sourceVideo.playsInline = true;
+      await sourceVideo.play();
+      await new Promise((r) => setTimeout(r, 400));
+    }
+
     btn.textContent = 'Đang tải mô hình...';
     await faceAuth.init();
     const descriptors = [];
     for (let i = 0; i < 3; i++) {
       btn.textContent = `Đang chụp mẫu ${i + 1}/3...`;
-      const box = await faceAuth.detectFace(videoEl);
+      const box = await faceAuth.detectFace(sourceVideo);
       if (!box) throw new Error('Không phát hiện rõ gương mặt trong webcam. Hãy nhìn thẳng vào camera.');
-      const emb = await faceAuth.extractEmbedding(videoEl, box);
+      const emb = await faceAuth.extractEmbedding(sourceVideo, box);
       if (!emb) throw new Error('Không thể trích xuất đặc trưng gương mặt.');
       descriptors.push(emb);
       await new Promise((r) => setTimeout(r, 320));
@@ -954,38 +981,69 @@ el('btn-face-enroll')?.addEventListener('click', async () => {
     const res = await fetch('/api/auth/face', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ descriptors }),
+      body: JSON.stringify({ descriptors, currentPassword }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
     currentUser = data.user;
+    if (el('sp-face-pw')) el('sp-face-pw').value = '';
     faceLastVerifiedAt = performance.now() / 1000;
     faceScorePct = 100;
     updateFaceEnrollUI();
-    showToast('Đã đăng ký gương mặt thành công!');
+    if (msg) {
+      msg.textContent = 'Đã lưu dữ liệu gương mặt vào tài khoản thành công.';
+      msg.className = 'sp-alert ok';
+    }
+    showToast('Đã đăng ký gương mặt thành công.');
   } catch (err) {
+    if (msg) {
+      msg.textContent = err.message || String(err);
+      msg.className = 'sp-alert err';
+    }
     showToast(`Lỗi đăng ký gương mặt: ${err.message || err}`);
   } finally {
+    if (tempStream) tempStream.getTracks().forEach((t) => t.stop());
     btn.disabled = false;
     updateFaceEnrollUI();
-    if (!btn.textContent) btn.textContent = oldLabel;
   }
 });
 
 el('btn-face-delete')?.addEventListener('click', async () => {
+  const msg = el('sp-msg');
+  const currentPassword = el('sp-face-pw')?.value || '';
+  if (!currentPassword) {
+    if (msg) {
+      msg.textContent = 'Vui lòng nhập mật khẩu tài khoản để xóa dữ liệu gương mặt.';
+      msg.className = 'sp-alert err';
+    }
+    return;
+  }
   if (!confirm('Xóa dữ liệu gương mặt đã đăng ký của tài khoản này?')) return;
   try {
-    const res = await fetch('/api/auth/face', { method: 'DELETE' });
+    const res = await fetch('/api/auth/face', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword }),
+    });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Không thể xóa.');
     currentUser = data.user;
+    if (el('sp-face-pw')) el('sp-face-pw').value = '';
     faceVerified = false;
     faceScorePct = 0;
     faceLastVerifiedAt = 0;
+    lastFaceBox = null;
     updateFaceEnrollUI();
+    if (msg) {
+      msg.textContent = 'Đã xóa dữ liệu gương mặt.';
+      msg.className = 'sp-alert ok';
+    }
     showToast('Đã xóa dữ liệu gương mặt.');
   } catch (err) {
-    showToast(`Lỗi: ${err.message}`);
+    if (msg) {
+      msg.textContent = err.message;
+      msg.className = 'sp-alert err';
+    }
   }
 });
 

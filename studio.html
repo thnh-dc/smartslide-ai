@@ -105,17 +105,6 @@
               <option value="forgiving">Thoáng hơn (dễ nhận)</option>
             </select>
           </div>
-          <div class="face-enroll-box">
-            <div class="face-enroll-head">
-              <strong>Xác thực gương mặt (Face ID)</strong>
-              <span id="face-enroll-status" class="face-status-tag">Chưa đăng ký</span>
-            </div>
-            <p class="face-enroll-desc">Khi xác thực đạt từ 65% trở lên, bạn được điều khiển slide ngay mà không cần giơ 3 ngón tay mỗi khi tay rời khung hình.</p>
-            <div class="face-enroll-actions">
-              <button type="button" id="btn-face-enroll" class="btn btn-sm btn-primary">Đăng ký gương mặt</button>
-              <button type="button" id="btn-face-delete" class="btn btn-sm btn-ghost hidden">Xóa dữ liệu</button>
-            </div>
-          </div>
           <div class="gesture-guide">
             <div class="guide-item"><span>🤟</span><div><strong>Giơ 3 ngón (trỏ-giữa-áp út) 0.35s</strong><small>Xác nhận từng bàn tay (tối đa 2 tay, rời khung tự hủy)</small></div></div>
             <div class="guide-item"><span>👋←</span><div><strong>Vẫy trái (xòe tay)</strong><small>Slide tiếp theo</small></div></div>
@@ -222,6 +211,21 @@
             <label>Mật khẩu mới<input type="password" id="sp-new-pw" minlength="6" autocomplete="new-password"></label>
           </div>
         </details>
+        <div class="face-enroll-box">
+          <div class="face-enroll-head">
+            <strong>Dữ liệu gương mặt (Face ID)</strong>
+            <span id="face-enroll-status" class="face-status-tag">Chưa đăng ký</span>
+          </div>
+          <p class="face-enroll-desc">Chủ tài khoản đã đăng ký gương mặt (xác thực >= 65% trên webcam) được quyền điều khiển slide ngay mà không cần giơ 3 ngón tay.</p>
+          <label id="face-pw-wrap" class="hidden" style="margin-top:2px">
+            Mật khẩu tài khoản (bắt buộc khi thay đổi hoặc xóa)
+            <input type="password" id="sp-face-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+          </label>
+          <div class="face-enroll-actions">
+            <button type="button" id="btn-face-enroll" class="btn btn-sm btn-primary">Đăng ký gương mặt</button>
+            <button type="button" id="btn-face-delete" class="btn btn-sm btn-ghost hidden">Xóa dữ liệu</button>
+          </div>
+        </div>
         <div class="sp-actions">
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
         </div>

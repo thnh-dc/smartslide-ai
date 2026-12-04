@@ -12,7 +12,7 @@ const CONNECTIONS = [
 
 const TIPS = new Set([4, 8, 12, 16, 20]);
 
-export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices = [], armingIndex = -1) {
+export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices = [], armingIndex = -1, faceInfo = null) {
   const ctx = canvas.getContext('2d');
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -24,6 +24,55 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
   }
 
   ctx.clearRect(0, 0, w, h);
+
+  // Draw Face Recognition HUD bounding box if a face is detected
+  if (faceInfo && faceInfo.box) {
+    const b = faceInfo.box;
+    // Mirror X to match selfie-view <video> (scaleX(-1))
+    const fx0 = Math.max(2, (1 - (b.x + b.w)) * w);
+    const fy0 = Math.max(2, b.y * h);
+    const fw = Math.min(w - fx0 - 2, b.w * w);
+    const fh = Math.min(h - fy0 - 2, b.h * h);
+    const fx1 = fx0 + fw;
+    const fy1 = fy0 + fh;
+    const corner = Math.min(16 * dpr, fw * 0.24, fh * 0.24);
+    const fColor = faceInfo.verified ? '#34d399' : '#fbbf24';
+
+    ctx.save();
+    ctx.strokeStyle = fColor;
+    ctx.lineWidth = 1.35 * dpr;
+    ctx.shadowColor = fColor;
+    ctx.shadowBlur = 7 * dpr;
+    ctx.beginPath();
+    // 4 futuristic corner brackets
+    ctx.moveTo(fx0, fy0 + corner); ctx.lineTo(fx0, fy0); ctx.lineTo(fx0 + corner, fy0);
+    ctx.moveTo(fx1 - corner, fy0); ctx.lineTo(fx1, fy0); ctx.lineTo(fx1, fy0 + corner);
+    ctx.moveTo(fx0, fy1 - corner); ctx.lineTo(fx0, fy1); ctx.lineTo(fx0 + corner, fy1);
+    ctx.moveTo(fx1 - corner, fy1); ctx.lineTo(fx1, fy1); ctx.lineTo(fx1, fy1 - corner);
+    ctx.stroke();
+
+    // Subtle full thin border
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = 0.8 * dpr;
+    ctx.strokeRect(fx0, fy0, fw, fh);
+
+    // Compact label above box
+    ctx.globalAlpha = 0.92;
+    const tagText = faceInfo.verified
+      ? `${faceInfo.label || 'FACE'} · ${faceInfo.scorePct}%`
+      : `FACE · ${faceInfo.scorePct}%`;
+    ctx.font = `600 ${Math.round(9 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const tw = ctx.measureText(tagText).width + 8 * dpr;
+    const th = 14 * dpr;
+    const ty = Math.max(2, fy0 - th - 3 * dpr);
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+    ctx.fillRect(fx0, ty, tw, th);
+    ctx.fillStyle = fColor;
+    ctx.fillText(tagText, fx0 + 4 * dpr, ty + 10 * dpr);
+    ctx.restore();
+  }
+
   if (!hands || !hands.length) return;
 
   const confirmedSet = new Set(confirmedIndices);

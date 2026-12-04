@@ -33,7 +33,7 @@ export class FaceAuthEngine {
     try {
       const ort = globalThis.ort;
       if (!ort) throw new Error('onnxruntime-web chưa được tải.');
-      ort.env.wasm.wasmPaths = 'vendor/ort/';
+      ort.env.wasm.wasmPaths = new URL('/vendor/ort/', window.location.origin).href;
       ort.env.wasm.numThreads = 1;
 
       onStatus('Đang tải mô hình nhận diện gương mặt...');
