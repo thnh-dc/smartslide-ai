@@ -72,7 +72,9 @@ let faceVerified = false;
 let faceLastVerifiedAt = 0;
 let faceLastCheckAt = 0;
 let faceCheckBusy = false;
-let lastFaceBox = null;
+let lastFacesInfo = []; // [{ box, scorePct, verified, label }]
+let lastOwnerMirroredBox = null;
+let lastOtherMirroredBoxes = [];
 
 // App state
 let deck = null;
@@ -608,17 +610,36 @@ function runTrackingLoop() {
           faceCheckBusy = true;
           (async () => {
             try {
-              const box = await faceAuth.detectFace(videoEl);
-              lastFaceBox = box;
-              if (box) {
+              const boxes = await faceAuth.detectFaces(videoEl, 4);
+              const results = [];
+              let bestOwner = null;
+              let bestScore = 0;
+
+              for (const box of boxes) {
                 const emb = await faceAuth.extractEmbedding(videoEl, box);
-                faceScorePct = faceAuth.matchScorePct(emb, currentUser.faceDescriptors);
-                if (faceScorePct >= FACE_VERIFY_THRESHOLD) {
-                  faceLastVerifiedAt = performance.now() / 1000;
-                }
-              } else {
-                faceScorePct = 0;
+                const pct = faceAuth.matchScorePct(emb, currentUser.faceDescriptors);
+                const isMatch = pct >= FACE_VERIFY_THRESHOLD;
+                const entry = { box, scorePct: pct, verified: isMatch, label: currentUser?.fullName || 'CHỦ TK' };
+                results.push(entry);
+                if (pct > bestScore) bestScore = pct;
+                if (isMatch && (!bestOwner || pct > bestOwner.scorePct)) bestOwner = entry;
               }
+
+              // Only the highest-scoring >=65% face is treated as the owner
+              for (const r of results) {
+                if (r !== bestOwner) r.verified = false;
+              }
+
+              lastFacesInfo = results;
+              faceScorePct = bestOwner ? bestOwner.scorePct : bestScore;
+              if (bestOwner) {
+                faceLastVerifiedAt = performance.now() / 1000;
+                const b = bestOwner.box;
+                lastOwnerMirroredBox = { x: 1 - (b.x + b.w), y: b.y, w: b.w, h: b.h };
+              }
+              lastOtherMirroredBoxes = results
+                .filter((r) => !r.verified)
+                .map((r) => ({ x: 1 - (r.box.x + r.box.w), y: r.box.y, w: r.box.w, h: r.box.h }));
             } catch {
               // ignore single frame error
             } finally {
@@ -638,14 +659,18 @@ function runTrackingLoop() {
         }
       } else {
         faceVerified = false;
-        lastFaceBox = null;
+        lastFacesInfo = [];
+        lastOwnerMirroredBox = null;
+        lastOtherMirroredBoxes = [];
       }
 
-      const res = gestures.update(hands, t, currentZoom, boardOpen, faceVerified);
-      const faceInfo = lastFaceBox
-        ? { box: lastFaceBox, scorePct: faceScorePct, verified: faceVerified, label: currentUser?.fullName || 'USER' }
-        : null;
-      drawHandSkeleton(canvasEl, hands, res.pose, res.confirmedIndices, res.armingIndex, faceInfo);
+      const faceContext = {
+        verified: faceVerified,
+        ownerFace: faceVerified ? lastOwnerMirroredBox : null,
+        otherFaces: lastOtherMirroredBoxes,
+      };
+      const res = gestures.update(hands, t, currentZoom, boardOpen, faceContext);
+      drawHandSkeleton(canvasEl, hands, res.pose, res.confirmedIndices, res.armingIndex, lastFacesInfo);
 
       gestureBadge.textContent = res.badge;
       gestureProgressBar.style.width = `${Math.round((res.holdProgress || 0) * 100)}%`;
@@ -1149,7 +1174,9 @@ el('btn-face-delete')?.addEventListener('click', async () => {
     faceVerified = false;
     faceScorePct = 0;
     faceLastVerifiedAt = 0;
-    lastFaceBox = null;
+    lastFacesInfo = [];
+    lastOwnerMirroredBox = null;
+    lastOtherMirroredBoxes = [];
     updateFaceEnrollUI();
     if (msg) {
       msg.textContent = 'Đã xóa dữ liệu gương mặt.';

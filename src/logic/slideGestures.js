@@ -99,7 +99,11 @@ export class SlideGestureController {
     this._twoHandBaseDist = null;
   }
 
-  update(hands, t, currentZoom = 1, boardOpen = false, faceVerified = false) {
+  update(hands, t, currentZoom = 1, boardOpen = false, faceContext = null) {
+    const faceVerified = Boolean(faceContext && (typeof faceContext === 'boolean' ? faceContext : faceContext.verified));
+    const ownerFace = (faceContext && typeof faceContext === 'object') ? faceContext.ownerFace : null;
+    const otherFaces = (faceContext && typeof faceContext === 'object' && Array.isArray(faceContext.otherFaces)) ? faceContext.otherFaces : [];
+
     const events = [];
     let laser = { active: false, x: this._laserX, y: this._laserY };
     let peace = { active: false, x: this._peaceX, y: this._peaceY };
@@ -121,11 +125,36 @@ export class SlideGestureController {
     let armingProgress = 0;
 
     if (faceVerified) {
-      // Face verified >= 65%: bypass 3-finger confirmation and auto-lock detected hands (up to 2)
+      // Face verified >= 65%: bypass 3-finger confirmation ONLY for hands belonging to the verified owner!
+      // When multiple people are in frame, spatially match each hand to the nearest person's chest/shoulder region.
       this._armingSince = null;
       this._armingPos = null;
-      this.lockedHands = centers.map((c) => ({ pos: c, lostSince: null }));
-      for (let i = 0; i < list.length; i++) confirmedIndices.push(i);
+      this.lockedHands = [];
+
+      const bodyDist = (handCenter, faceBox) => {
+        const ax = faceBox.x + faceBox.w * 0.5;
+        const ay = Math.min(0.95, faceBox.y + faceBox.h * 1.55);
+        // Weight horizontal distance more heavily since people stand side-by-side
+        return Math.hypot((handCenter[0] - ax) * 1.45, (handCenter[1] - ay) * 0.75);
+      };
+
+      for (let i = 0; i < list.length; i++) {
+        let belongsToOwner = true;
+        if (ownerFace && otherFaces.length > 0) {
+          const dOwner = bodyDist(centers[i], ownerFace);
+          let minOther = Infinity;
+          for (const oface of otherFaces) {
+            const dOther = bodyDist(centers[i], oface);
+            if (dOther < minOther) minOther = dOther;
+          }
+          const maxReach = Math.max(0.6, ownerFace.w * 4.0);
+          belongsToOwner = dOwner < minOther * 0.95 && dOwner <= maxReach;
+        }
+        if (belongsToOwner) {
+          confirmedIndices.push(i);
+          this.lockedHands.push({ pos: centers[i], lostSince: null });
+        }
+      }
     } else {
       // 1) Match existing locked hands to current frame (greedy nearest neighbor)
       const survivingLocked = [];

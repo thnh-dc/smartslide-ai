@@ -12,7 +12,7 @@ const CONNECTIONS = [
 
 const TIPS = new Set([4, 8, 12, 16, 20]);
 
-export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices = [], armingIndex = -1, faceInfo = null) {
+export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices = [], armingIndex = -1, facesInfo = []) {
   const ctx = canvas.getContext('2d');
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -25,8 +25,10 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
 
   ctx.clearRect(0, 0, w, h);
 
-  // Draw Face Recognition HUD bounding box if a face is detected
-  if (faceInfo && faceInfo.box) {
+  // Draw Face Recognition HUD bounding boxes for all detected faces
+  const faceList = Array.isArray(facesInfo) ? facesInfo : (facesInfo ? [facesInfo] : []);
+  for (const faceInfo of faceList) {
+    if (!faceInfo || !faceInfo.box) continue;
     const b = faceInfo.box;
     // Mirror X to match selfie-view <video> (scaleX(-1))
     const fx0 = Math.max(2, (1 - (b.x + b.w)) * w);
@@ -36,7 +38,7 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
     const fx1 = fx0 + fw;
     const fy1 = fy0 + fh;
     const corner = Math.min(16 * dpr, fw * 0.24, fh * 0.24);
-    const fColor = faceInfo.verified ? '#34d399' : '#fbbf24';
+    const fColor = faceInfo.verified ? '#34d399' : '#f87171';
 
     ctx.save();
     ctx.strokeStyle = fColor;
@@ -60,8 +62,8 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
     // Compact label above box
     ctx.globalAlpha = 0.92;
     const tagText = faceInfo.verified
-      ? `${faceInfo.label || 'FACE'} · ${faceInfo.scorePct}%`
-      : `FACE · ${faceInfo.scorePct}%`;
+      ? `${faceInfo.label || 'CHỦ TK'} · ${faceInfo.scorePct}%`
+      : `Người lạ · ${faceInfo.scorePct}%`;
     ctx.font = `600 ${Math.round(9 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     const tw = ctx.measureText(tagText).width + 8 * dpr;
     const th = 14 * dpr;

@@ -48,16 +48,16 @@ export class FaceAuthEngine {
   }
 
   /**
-   * Detect the primary (largest/highest-score) face in a video element using YuNet.
-   * Returns { x, y, w, h, score } in normalized [0..1] coordinates, or null if no face.
+   * Detect up to `maxFaces` faces in a video element using YuNet + IoU NMS.
+   * Returns array of { x, y, w, h, score } in normalized [0..1] coordinates.
    */
-  async detectFace(video) {
-    if (!this.ready || !video || video.readyState < 2) return null;
+  async detectFaces(video, maxFaces = 4) {
+    if (!this.ready || !video || video.readyState < 2) return [];
     const ort = globalThis.ort;
     this._detCtx.drawImage(video, 0, 0, YUNET_W, YUNET_H);
     const imgData = this._detCtx.getImageData(0, 0, YUNET_W, YUNET_H).data;
 
-    // YuNet expects NCHW [1, 3, 240, 320] in BGR float32 (0..255)
+    // YuNet expects NCHW [1, 3, 640, 640] in BGR float32 (0..255)
     const size = YUNET_W * YUNET_H;
     const input = new Float32Array(3 * size);
     for (let i = 0; i < size; i++) {
@@ -71,8 +71,8 @@ export class FaceAuthEngine {
     const tensor = new ort.Tensor('float32', input, [1, 3, YUNET_H, YUNET_W]);
     const out = await this.yunet.run({ [inputName]: tensor });
 
-    // Decode YuNet multi-scale outputs (strides 8, 16, 32)
-    let best = null;
+    // Collect all candidate detections across strides 8, 16, 32
+    const candidates = [];
     for (const stride of [8, 16, 32]) {
       const cls = out[`cls_${stride}`]?.data;
       const obj = out[`obj_${stride}`]?.data;
@@ -94,20 +94,43 @@ export class FaceAuthEngine {
           const bh = Math.exp(bbox[b + 3]) * stride;
           const x = Math.max(0, cx - bw * 0.5);
           const y = Math.max(0, cy - bh * 0.5);
-
-          if (!best || score > best.score) {
-            best = {
-              x: x / YUNET_W,
-              y: y / YUNET_H,
-              w: Math.min(1, bw / YUNET_W),
-              h: Math.min(1, bh / YUNET_H),
-              score,
-            };
-          }
+          candidates.push({
+            x: x / YUNET_W,
+            y: y / YUNET_H,
+            w: Math.min(1, bw / YUNET_W),
+            h: Math.min(1, bh / YUNET_H),
+            score,
+          });
         }
       }
     }
-    return best;
+
+    // Greedy IoU NMS
+    candidates.sort((a, b) => b.score - a.score);
+    const kept = [];
+    const iou = (a, b) => {
+      const x1 = Math.max(a.x, b.x);
+      const y1 = Math.max(a.y, b.y);
+      const x2 = Math.min(a.x + a.w, b.x + b.w);
+      const y2 = Math.min(a.y + a.h, b.y + b.h);
+      const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+      if (inter <= 0) return 0;
+      return inter / (a.w * a.h + b.w * b.h - inter);
+    };
+
+    for (const cand of candidates) {
+      if (kept.every((k) => iou(k, cand) < 0.35)) {
+        kept.push(cand);
+        if (kept.length >= maxFaces) break;
+      }
+    }
+    return kept;
+  }
+
+  /** Convenience wrapper returning only the highest-confidence face. */
+  async detectFace(video) {
+    const faces = await this.detectFaces(video, 1);
+    return faces[0] || null;
   }
 
   /**
