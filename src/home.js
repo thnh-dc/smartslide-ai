@@ -159,12 +159,10 @@ formLogin.addEventListener('submit', async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Đăng nhập thất bại.');
     currentUser = data.user;
-    if (currentUser.isAdmin) {
-      window.location.href = 'admin.html';
-      return;
-    }
-    const next = new URLSearchParams(location.search).get('next');
-    window.location.href = next || 'studio.html';
+    hideModal(authModal);
+    formLogin.reset();
+    renderAuthState();
+    if (location.search) history.replaceState(null, '', '/');
   } catch (err) {
     authError.textContent = err.message;
     authError.classList.remove('hidden');
@@ -196,7 +194,10 @@ formRegister.addEventListener('submit', async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Đăng ký thất bại.');
     currentUser = data.user;
-    window.location.href = 'studio.html';
+    hideModal(authModal);
+    formRegister.reset();
+    renderAuthState();
+    if (location.search) history.replaceState(null, '', '/');
   } catch (err) {
     authError.textContent = err.message;
     authError.classList.remove('hidden');
