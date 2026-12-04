@@ -1,14 +1,20 @@
 // Admin System Management Dashboard Controller.
+// Supports User CRUD, Face ID reset, Status/Role filtering, CSV Export, System Settings, and Audit Logs.
 
 const $ = (id) => document.getElementById(id);
 
 const tbody = $('users-tbody');
+const logsTbody = $('logs-tbody');
 const searchInput = $('search-users');
+const filterStatus = $('filter-status');
 const adminAlert = $('admin-alert');
 const createModal = $('create-modal');
 const createErr = $('create-err');
+const editModal = $('edit-modal');
+const editErr = $('edit-err');
 
 let allUsers = [];
+let allLogs = [];
 let me = null;
 
 function esc(s) {
@@ -21,7 +27,7 @@ function initials(name) {
 }
 
 function fmtDate(iso) {
-  if (!iso) return 'Chưa đăng nhập';
+  if (!iso) return 'Chưa có';
   try {
     return new Date(iso).toLocaleString('vi-VN', { hour12: false });
   } catch {
@@ -35,6 +41,15 @@ function flash(msg, isError = false) {
   setTimeout(() => adminAlert.classList.add('hidden'), 3200);
 }
 
+// Tabs
+document.querySelectorAll('.admin-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const id = tab.dataset.pane;
+    document.querySelectorAll('.admin-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.admin-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${id}`));
+  });
+});
+
 async function loadOverview() {
   try {
     const res = await fetch('/api/admin/overview');
@@ -45,14 +60,25 @@ async function loadOverview() {
     const data = await res.json();
     me = data.me;
     allUsers = data.users || [];
+    allLogs = data.logs || [];
 
-    $('admin-welcome').textContent = `Đăng nhập với quyền Quản trị viên: ${me.fullName} (${me.username || me.email})`;
+    $('admin-welcome').textContent = `Quản trị viên: ${me.fullName} (${me.username || me.email})`;
     $('st-total').textContent = String(data.stats.totalUsers);
     $('st-active').textContent = String(data.stats.activeUsers);
     $('st-locked').textContent = String(data.stats.lockedUsers);
-    $('st-sessions').textContent = String(data.stats.activeSessions);
+    $('st-face').textContent = String(data.stats.faceEnrolledUsers ?? 0);
+    $('st-storage').textContent =
+      data.stats.storageMode === 'upstash-redis' ? 'Upstash Redis' :
+      data.stats.storageMode === 'tmp-ephemeral' ? 'Tạm thời (Chưa gắn DB)' : 'Local JSON';
+
+    if (data.settings) {
+      $('set-allow-reg').checked = Boolean(data.settings.allowRegistration);
+      $('set-maintenance').checked = Boolean(data.settings.maintenanceMode);
+      $('set-announcement').value = data.settings.announcement || '';
+    }
 
     renderTable();
+    renderLogs();
   } catch (err) {
     flash(`Lỗi tải dữ liệu: ${err.message}`, true);
   }
@@ -60,7 +86,12 @@ async function loadOverview() {
 
 function renderTable() {
   const q = searchInput.value.trim().toLowerCase();
+  const mode = filterStatus.value;
   const filtered = allUsers.filter((u) => {
+    if (mode === 'active' && u.status === 'locked') return false;
+    if (mode === 'locked' && u.status !== 'locked') return false;
+    if (mode === 'face' && !u.hasFaceData) return false;
+    if (mode === 'admin' && !u.isAdmin) return false;
     if (!q) return true;
     return (
       u.fullName.toLowerCase().includes(q) ||
@@ -93,22 +124,39 @@ function renderTable() {
         <div>${esc(u.organization || '—')}</div>
         <div class="u-sub">${esc(u.role || '')}</div>
       </td>
-      <td>
-        <span class="badge ${u.isAdmin ? 'badge-admin' : 'badge-user'}">${u.isAdmin ? 'ADMIN' : 'User'}</span>
-      </td>
-      <td>
-        <span class="badge ${isLocked ? 'badge-locked' : 'badge-active'}">${isLocked ? 'Đã khóa' : 'Hoạt động'}</span>
-      </td>
+      <td><span class="badge ${u.isAdmin ? 'badge-admin' : 'badge-user'}">${u.isAdmin ? 'ADMIN' : 'User'}</span></td>
+      <td>${u.hasFaceData ? '<span class="badge badge-face">Đã đăng ký</span>' : '<span class="u-sub">Chưa</span>'}</td>
+      <td><span class="badge ${isLocked ? 'badge-locked' : 'badge-active'}">${isLocked ? 'Đã khóa' : 'Hoạt động'}</span></td>
       <td class="u-sub">${esc(fmtDate(u.lastLoginAt))}</td>
       <td>
         <div class="act-group">
-          ${!isSelf ? `<button class="btn btn-xs btn-warn" data-act="toggle-lock" data-id="${esc(u.id)}">${isLocked ? '🔓 Mở khóa' : '🔒 Khóa'}</button>` : ''}
-          <button class="btn btn-xs btn-ghost" data-act="reset-pw" data-id="${esc(u.id)}">🔑 Đổi MK</button>
-          ${!isRootAdmin && !isSelf ? `<button class="btn btn-xs btn-del" data-act="delete" data-id="${esc(u.id)}">🗑 Xóa</button>` : ''}
+          <button class="btn btn-xs btn-ghost" data-act="edit" data-id="${esc(u.id)}">Sửa</button>
+          ${!isSelf ? `<button class="btn btn-xs btn-warn" data-act="toggle-lock" data-id="${esc(u.id)}">${isLocked ? 'Mở khóa' : 'Khóa'}</button>` : ''}
+          ${u.hasFaceData ? `<button class="btn btn-xs btn-ghost" data-act="clear-face" data-id="${esc(u.id)}">Xóa Face</button>` : ''}
+          <button class="btn btn-xs btn-ghost" data-act="reset-pw" data-id="${esc(u.id)}">Đổi MK</button>
+          ${!isRootAdmin && !isSelf ? `<button class="btn btn-xs btn-del" data-act="delete" data-id="${esc(u.id)}">Xóa</button>` : ''}
         </div>
       </td>
     `;
     tbody.appendChild(tr);
+  }
+}
+
+function renderLogs() {
+  logsTbody.innerHTML = '';
+  if (!allLogs.length) {
+    logsTbody.innerHTML = '<tr><td colspan="4" class="u-sub" style="text-align:center;padding:24px;">Chưa có nhật ký hoạt động nào.</td></tr>';
+    return;
+  }
+  for (const log of allLogs) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="u-sub">${esc(fmtDate(log.at))}</td>
+      <td><span class="badge badge-user">${esc(log.action)}</span></td>
+      <td>${esc(log.actor)}</td>
+      <td class="u-sub">${esc(log.detail)}</td>
+    `;
+    logsTbody.appendChild(tr);
   }
 }
 
@@ -120,7 +168,16 @@ tbody.addEventListener('click', async (e) => {
   const user = allUsers.find((u) => u.id === id);
   if (!user) return;
 
-  if (act === 'toggle-lock') {
+  if (act === 'edit') {
+    editErr.classList.add('hidden');
+    $('eu-id').value = user.id;
+    $('eu-name').value = user.fullName || '';
+    $('eu-org').value = user.organization || '';
+    $('eu-role').value = user.role || '';
+    $('eu-admin').checked = Boolean(user.isAdmin);
+    $('eu-admin').disabled = user.username === 'ADMIN';
+    editModal.classList.remove('hidden');
+  } else if (act === 'toggle-lock') {
     const nextStatus = user.status === 'locked' ? 'active' : 'locked';
     const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
       method: 'PUT',
@@ -129,10 +186,21 @@ tbody.addEventListener('click', async (e) => {
     });
     const data = await res.json();
     if (!res.ok) return flash(data.error || 'Lỗi cập nhật.', true);
-    flash(nextStatus === 'locked' ? `🔒 Đã khóa tài khoản ${user.email}` : `🔓 Đã mở khóa tài khoản ${user.email}`);
+    flash(nextStatus === 'locked' ? `Đã khóa tài khoản ${user.email}` : `Đã mở khóa tài khoản ${user.email}`);
+    loadOverview();
+  } else if (act === 'clear-face') {
+    if (!confirm(`Xóa dữ liệu Face ID của "${user.fullName}"?`)) return;
+    const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearFace: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) return flash(data.error || 'Lỗi xóa Face ID.', true);
+    flash(`Đã xóa dữ liệu Face ID của ${user.fullName}`);
     loadOverview();
   } else if (act === 'reset-pw') {
-    const newPassword = prompt(`Nhập mật khẩu mới (>= 6 ký tự) cho ${user.fullName} (${user.username || user.email}):`);
+    const newPassword = prompt(`Nhập mật khẩu mới (>= 6 ký tự) cho ${user.fullName}:`);
     if (!newPassword) return;
     if (newPassword.length < 6) return flash('Mật khẩu mới phải có ít nhất 6 ký tự.', true);
     const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
@@ -142,54 +210,125 @@ tbody.addEventListener('click', async (e) => {
     });
     const data = await res.json();
     if (!res.ok) return flash(data.error || 'Lỗi đổi mật khẩu.', true);
-    flash(`✅ Đã đặt lại mật khẩu cho ${user.fullName}`);
+    flash(`Đã đặt lại mật khẩu cho ${user.fullName}`);
   } else if (act === 'delete') {
     if (!confirm(`Bạn có chắc muốn xóa tài khoản "${user.fullName}" (${user.email})?`)) return;
     const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
     const data = await res.json();
     if (!res.ok) return flash(data.error || 'Lỗi xóa tài khoản.', true);
-    flash(`🗑 Đã xóa tài khoản ${user.email}`);
+    flash(`Đã xóa tài khoản ${user.email}`);
     loadOverview();
   }
 });
 
+// Export CSV
+$('btn-export-csv').addEventListener('click', () => {
+  const headers = ['ID', 'Họ tên', 'Email', 'Đơn vị', 'Vai trò', 'Quyền', 'Face ID', 'Trạng thái', 'Ngày tạo', 'Đăng nhập gần nhất'];
+  const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [headers.join(',')];
+  for (const u of allUsers) {
+    rows.push([
+      u.id, u.fullName, u.email, u.organization, u.role,
+      u.isAdmin ? 'ADMIN' : 'User', u.hasFaceData ? 'Có' : 'Chưa',
+      u.status, u.createdAt, u.lastLoginAt || '',
+    ].map(csvEsc).join(','));
+  }
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `smartslide-users-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// System settings submit
+$('form-settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const res = await fetch('/api/admin/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        allowRegistration: $('set-allow-reg').checked,
+        maintenanceMode: $('set-maintenance').checked,
+        announcement: $('set-announcement').value.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể lưu cài đặt.');
+    flash('Đã lưu cài đặt hệ thống.');
+    loadOverview();
+  } catch (err) {
+    flash(err.message, true);
+  }
+});
+
 searchInput.addEventListener('input', renderTable);
+filterStatus.addEventListener('change', renderTable);
 $('btn-refresh').addEventListener('click', loadOverview);
 
+// Create modal
 $('btn-new-user').addEventListener('click', () => {
   createErr.classList.add('hidden');
   $('form-create-user').reset();
   createModal.classList.remove('hidden');
 });
 $('btn-close-create').addEventListener('click', () => createModal.classList.add('hidden'));
-createModal.addEventListener('click', (e) => {
-  if (e.target === createModal) createModal.classList.add('hidden');
-});
+createModal.addEventListener('click', (e) => { if (e.target === createModal) createModal.classList.add('hidden'); });
 
 $('form-create-user').addEventListener('submit', async (e) => {
   e.preventDefault();
   createErr.classList.add('hidden');
-  const payload = {
-    fullName: $('cu-name').value.trim(),
-    email: $('cu-email').value.trim(),
-    organization: $('cu-org').value.trim(),
-    password: $('cu-pw').value,
-    isAdmin: $('cu-admin').checked,
-  };
   try {
     const res = await fetch('/api/admin/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        fullName: $('cu-name').value.trim(),
+        email: $('cu-email').value.trim(),
+        organization: $('cu-org').value.trim(),
+        password: $('cu-pw').value,
+        isAdmin: $('cu-admin').checked,
+      }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Không thể tạo tài khoản.');
     createModal.classList.add('hidden');
-    flash(`✅ Đã tạo tài khoản ${data.user.email}`);
+    flash(`Đã tạo tài khoản ${data.user.email}`);
     loadOverview();
   } catch (err) {
     createErr.textContent = err.message;
     createErr.classList.remove('hidden');
+  }
+});
+
+// Edit modal
+$('btn-close-edit').addEventListener('click', () => editModal.classList.add('hidden'));
+editModal.addEventListener('click', (e) => { if (e.target === editModal) editModal.classList.add('hidden'); });
+
+$('form-edit-user').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  editErr.classList.add('hidden');
+  const id = $('eu-id').value;
+  try {
+    const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: $('eu-name').value.trim(),
+        organization: $('eu-org').value.trim(),
+        role: $('eu-role').value.trim(),
+        isAdmin: $('eu-admin').checked,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể cập nhật.');
+    editModal.classList.add('hidden');
+    flash(`Đã cập nhật tài khoản ${data.user.fullName}`);
+    loadOverview();
+  } catch (err) {
+    editErr.textContent = err.message;
+    editErr.classList.remove('hidden');
   }
 });
 

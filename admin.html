@@ -7,24 +7,34 @@
   <link rel="icon" type="image/png" href="assets/logo.png">
   <link rel="stylesheet" href="home.css">
   <style>
-    .admin-main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
-    .admin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
+    .admin-main { max-width: 1220px; margin: 0 auto; padding: 28px 20px 60px; }
+    .admin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
     .admin-head h1 { font-size: 26px; font-weight: 800; }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 26px; }
-    .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
-    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-    .stat-val { font-size: 30px; font-weight: 800; margin-top: 6px; color: #f8fafc; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+    .stat-label { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-val { font-size: 26px; font-weight: 800; margin-top: 6px; color: #f8fafc; }
     .stat-val.green { color: #34d399; }
     .stat-val.red { color: #f87171; }
     .stat-val.cyan { color: #38bdf8; }
+    .stat-val.sm { font-size: 16px; margin-top: 12px; }
 
-    .toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-    .search-box { background: #0b1222; border: 1px solid var(--border); border-radius: 10px; padding: 8px 13px; color: #fff; font-size: 13.5px; min-width: 260px; outline: none; }
-    .search-box:focus { border-color: var(--primary); }
+    .admin-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+    .admin-tab { border: none; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; transition: color 0.15s, border-color 0.15s; }
+    .admin-tab:hover { color: #fff; }
+    .admin-tab.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+    .admin-pane { display: none; }
+    .admin-pane.active { display: block; }
 
-    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; overflow-x: auto; }
+    .toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .search-box, .filter-select { background: #0b1222; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; color: #fff; font-size: 13.5px; outline: none; }
+    .search-box { min-width: 240px; }
+    .search-box:focus, .filter-select:focus { border-color: var(--primary); }
+
+    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th, td { padding: 11px 13px; text-align: left; border-bottom: 1px solid var(--border); }
     th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--panel-alt); }
     tr:last-child td { border-bottom: none; }
     tr:hover td { background: rgba(255, 255, 255, 0.02); }
@@ -32,18 +42,25 @@
     .u-cell { display: flex; align-items: center; gap: 10px; }
     .u-name { font-weight: 600; color: #f8fafc; }
     .u-sub { font-size: 12px; color: var(--muted); }
-    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .badge-admin { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
     .badge-user { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
     .badge-active { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
     .badge-locked { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .badge-face { background: rgba(6, 182, 212, 0.16); color: #67e8f9; }
 
-    .act-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    .btn-xs { padding: 5px 9px; font-size: 11.5px; border-radius: 7px; }
+    .act-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 7px; }
     .btn-warn { background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.45); color: #fcd34d; }
     .btn-warn:hover { background: rgba(245, 158, 11, 0.32); }
     .btn-del { background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
     .btn-del:hover { background: rgba(239, 68, 68, 0.32); }
+
+    .settings-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; max-width: 680px; display: flex; flex-direction: column; gap: 16px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); border-radius: 10px; }
+    .toggle-row strong { display: block; font-size: 14px; }
+    .toggle-row small { color: var(--muted); font-size: 12px; }
+    .toggle-row input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -64,8 +81,9 @@
         <h1>Quản trị hệ thống SmartSlide</h1>
         <p class="muted" id="admin-welcome">Đang tải dữ liệu quản trị...</p>
       </div>
-      <div style="display:flex;gap:8px">
-        <button id="btn-refresh" class="btn btn-ghost">↻ Làm mới</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-export-csv" class="btn btn-ghost">Xuất CSV</button>
+        <button id="btn-refresh" class="btn btn-ghost">Làm mới</button>
         <button id="btn-new-user" class="btn btn-primary">+ Tạo tài khoản</button>
       </div>
     </div>
@@ -74,60 +92,131 @@
       <div class="stat-card"><div class="stat-label">Tổng tài khoản</div><div class="stat-val" id="st-total">0</div></div>
       <div class="stat-card"><div class="stat-label">Đang hoạt động</div><div class="stat-val green" id="st-active">0</div></div>
       <div class="stat-card"><div class="stat-label">Đang bị khóa</div><div class="stat-val red" id="st-locked">0</div></div>
-      <div class="stat-card"><div class="stat-label">Phiên đăng nhập</div><div class="stat-val cyan" id="st-sessions">0</div></div>
-    </div>
-
-    <div class="toolbar-row">
-      <input type="search" id="search-users" class="search-box" placeholder="🔍 Tìm theo tên, email, đơn vị...">
-      <span class="muted" id="table-count">0 tài khoản</span>
+      <div class="stat-card"><div class="stat-label">Đã đăng ký Face ID</div><div class="stat-val cyan" id="st-face">0</div></div>
+      <div class="stat-card"><div class="stat-label">Lưu trữ dữ liệu</div><div class="stat-val sm" id="st-storage">—</div></div>
     </div>
 
     <div id="admin-alert" class="form-alert hidden"></div>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Người dùng</th>
-            <th>Đơn vị / Vai trò</th>
-            <th>Quyền</th>
-            <th>Trạng thái</th>
-            <th>Đăng nhập gần nhất</th>
-            <th>Thao tác</th>
-          </tr>
-        </thead>
-        <tbody id="users-tbody"></tbody>
-      </table>
+    <div class="admin-tabs" role="tablist">
+      <button class="admin-tab active" data-pane="users">Quản lý người dùng</button>
+      <button class="admin-tab" data-pane="settings">Cài đặt hệ thống</button>
+      <button class="admin-tab" data-pane="logs">Nhật ký hoạt động</button>
     </div>
+
+    <!-- PANE 1: USERS -->
+    <section class="admin-pane active" id="pane-users">
+      <div class="toolbar-row">
+        <div class="filter-group">
+          <input type="search" id="search-users" class="search-box" placeholder="Tìm theo tên, email, đơn vị...">
+          <select id="filter-status" class="filter-select">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="active">Đang hoạt động</option>
+            <option value="locked">Đang bị khóa</option>
+            <option value="face">Đã đăng ký Face ID</option>
+            <option value="admin">Quản trị viên</option>
+          </select>
+        </div>
+        <span class="muted" id="table-count">0 tài khoản</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Người dùng</th>
+              <th>Đơn vị / Vai trò</th>
+              <th>Quyền</th>
+              <th>Face ID</th>
+              <th>Trạng thái</th>
+              <th>Đăng nhập gần nhất</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PANE 2: SYSTEM SETTINGS -->
+    <section class="admin-pane" id="pane-settings">
+      <form id="form-settings" class="settings-card">
+        <div class="toggle-row">
+          <div>
+            <strong>Cho phép đăng ký tài khoản mới</strong>
+            <small>Khi tắt, người dùng mới sẽ không thể tự đăng ký qua email trên trang chủ.</small>
+          </div>
+          <input type="checkbox" id="set-allow-reg" checked>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <strong>Chế độ bảo trì hệ thống</strong>
+            <small>Khi bật, chỉ tài khoản Quản trị viên (ADMIN) mới có thể đăng nhập.</small>
+          </div>
+          <input type="checkbox" id="set-maintenance">
+        </div>
+        <div class="field">
+          <label for="set-announcement">Thông báo hệ thống (tùy chọn)</label>
+          <input type="text" id="set-announcement" placeholder="VD: Hệ thống sẽ bảo trì lúc 23:00 hôm nay...">
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="submit" class="btn btn-primary">Lưu cài đặt hệ thống</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PANE 3: AUDIT LOGS -->
+    <section class="admin-pane" id="pane-logs">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Hành động</th>
+              <th>Tài khoản thực hiện</th>
+              <th>Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <!-- CREATE USER MODAL -->
   <div id="create-modal" class="modal-backdrop hidden" aria-hidden="true">
     <div class="modal-card">
       <button class="modal-close" id="btn-close-create" aria-label="Đóng">✕</button>
-      <h2 style="margin-bottom:14px;font-size:18px;">+ Tạo tài khoản mới</h2>
+      <h2 style="margin-bottom:14px;font-size:18px;">Tạo tài khoản mới</h2>
       <div id="create-err" class="form-alert error hidden"></div>
       <form id="form-create-user" class="auth-form">
-        <div class="field">
-          <label for="cu-name">Họ và tên</label>
-          <input type="text" id="cu-name" required minlength="2" placeholder="Nguyễn Văn A">
-        </div>
-        <div class="field">
-          <label for="cu-email">Email</label>
-          <input type="email" id="cu-email" required placeholder="user@example.com">
-        </div>
-        <div class="field">
-          <label for="cu-org">Đơn vị / Tổ chức</label>
-          <input type="text" id="cu-org" placeholder="Trường học / Công ty...">
-        </div>
-        <div class="field">
-          <label for="cu-pw">Mật khẩu (>= 6 ký tự)</label>
-          <input type="password" id="cu-pw" required minlength="6" placeholder="••••••••">
-        </div>
+        <div class="field"><label for="cu-name">Họ và tên</label><input type="text" id="cu-name" required minlength="2"></div>
+        <div class="field"><label for="cu-email">Email</label><input type="email" id="cu-email" required></div>
+        <div class="field"><label for="cu-org">Đơn vị / Tổ chức</label><input type="text" id="cu-org"></div>
+        <div class="field"><label for="cu-pw">Mật khẩu (>= 6 ký tự)</label><input type="password" id="cu-pw" required minlength="6"></div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
           <input type="checkbox" id="cu-admin"> Cấp quyền Quản trị viên (Admin)
         </label>
         <button type="submit" class="btn btn-primary btn-full">Tạo tài khoản</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT USER MODAL -->
+  <div id="edit-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card">
+      <button class="modal-close" id="btn-close-edit" aria-label="Đóng">✕</button>
+      <h2 style="margin-bottom:14px;font-size:18px;">Chỉnh sửa tài khoản</h2>
+      <div id="edit-err" class="form-alert error hidden"></div>
+      <form id="form-edit-user" class="auth-form">
+        <input type="hidden" id="eu-id">
+        <div class="field"><label for="eu-name">Họ và tên</label><input type="text" id="eu-name" required minlength="2"></div>
+        <div class="field"><label for="eu-org">Đơn vị / Tổ chức</label><input type="text" id="eu-org"></div>
+        <div class="field"><label for="eu-role">Vai trò / Chức danh</label><input type="text" id="eu-role"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="eu-admin"> Quyền Quản trị viên (Admin)
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Lưu thay đổi</button>
       </form>
     </div>
   </div>
