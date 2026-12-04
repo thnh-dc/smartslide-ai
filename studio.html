@@ -29,10 +29,15 @@
             <small id="studio-user-email"></small>
           </div>
         </div>
-        <div class="user-strip-actions">
-          <button id="btn-studio-profile" class="btn btn-sm btn-ghost" title="Thông tin cá nhân">👤</button>
-          <a href="/" class="btn btn-sm btn-ghost" title="Về trang chủ">🏠</a>
-          <button id="btn-studio-logout" class="btn btn-sm btn-ghost" title="Đăng xuất">🚪</button>
+        <div class="user-menu-wrap">
+          <button id="btn-user-menu" class="btn btn-sm btn-ghost btn-hamburger" title="Menu tài khoản" aria-haspopup="true" aria-expanded="false">☰</button>
+          <div id="user-menu-dropdown" class="user-menu-dropdown hidden" role="menu">
+            <a href="/" class="menu-item" role="menuitem">🏠 Về trang chủ</a>
+            <button type="button" id="menu-profile" class="menu-item" role="menuitem">👤 Quản lý thông tin cá nhân</button>
+            <button type="button" id="menu-history" class="menu-item" role="menuitem">📚 Lịch sử thuyết trình</button>
+            <div class="menu-divider"></div>
+            <button type="button" id="menu-logout" class="menu-item danger" role="menuitem">🚪 Đăng xuất</button>
+          </div>
         </div>
       </div>
 
@@ -208,6 +213,21 @@
           <button type="submit" class="btn btn-primary">💾 Lưu thay đổi</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- PRESENTATION HISTORY MODAL -->
+  <div id="studio-history-modal" class="studio-modal hidden" aria-hidden="true">
+    <div class="studio-modal-card">
+      <button id="btn-close-studio-history" class="studio-modal-close" aria-label="Đóng">✕</button>
+      <div class="studio-prof-head">
+        <span class="user-avatar lg" style="background:#0ea5e9">📚</span>
+        <div>
+          <h3>Lịch sử thuyết trình</h3>
+          <small>Các bài thuyết trình .PPTX bạn đã import trước đó</small>
+        </div>
+      </div>
+      <div id="history-list" class="history-list"></div>
     </div>
   </div>
 

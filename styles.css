@@ -1411,6 +1411,9 @@ html, body {
   padding: 7px 10px;
   gap: 8px;
   background: var(--panel-alt);
+  overflow: visible;
+  position: relative;
+  z-index: 60;
 }
 .user-strip-info {
   display: flex;
@@ -1459,6 +1462,123 @@ html, body {
   flex-shrink: 0;
 }
 .user-strip-actions a.btn { text-decoration: none; }
+
+.user-menu-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.btn-hamburger {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+.user-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 225px;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 120;
+}
+.menu-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  text-align: left;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.14s, color 0.14s;
+}
+.menu-item:hover {
+  background: rgba(59, 130, 246, 0.18);
+  color: #fff;
+}
+.menu-item.danger { color: #fca5a5; }
+.menu-item.danger:hover { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
+.menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.history-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 28px 12px;
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.history-item:hover {
+  border-color: var(--primary);
+  background: rgba(59, 130, 246, 0.14);
+}
+.history-item-main {
+  min-width: 0;
+  flex: 1;
+}
+.history-item-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-item-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.history-del-btn {
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.history-del-btn:hover { background: rgba(239, 68, 68, 0.28); }
 
 .studio-modal {
   position: fixed;

@@ -8,6 +8,7 @@ import { drawHandSkeleton } from './webcamOverlay.js';
 import { parsePptxFile } from './pptxParser.js';
 import { createDemoDeck } from './demoDeck.js';
 import { SlideEngine, TRANSITIONS } from './slideEngine.js';
+import { saveDeckToHistory, listDeckHistory, deleteDeckHistory } from './deckHistory.js';
 
 // DOM refs
 const el = (id) => document.getElementById(id);
@@ -335,6 +336,9 @@ async function handlePptxFile(file) {
     showToast(`⏳ Đang đọc "${file.name}"...`);
     const parsed = await parsePptxFile(file, file.name);
     loadDeck(parsed);
+    if (currentUser?.id) {
+      saveDeckToHistory(currentUser.id, parsed).catch((e) => console.warn('History save failed:', e));
+    }
     showToast(`✅ Đã tải ${parsed.slides.length} slides từ "${file.name}"`);
   } catch (err) {
     console.error(err);
@@ -881,11 +885,93 @@ function closeStudioProfile() {
   modal.setAttribute('aria-hidden', 'true');
 }
 
-el('btn-studio-profile')?.addEventListener('click', openStudioProfile);
+// Hamburger dropdown menu
+const btnUserMenu = el('btn-user-menu');
+const userMenuDropdown = el('user-menu-dropdown');
+
+function closeUserMenu() {
+  userMenuDropdown?.classList.add('hidden');
+  btnUserMenu?.setAttribute('aria-expanded', 'false');
+}
+
+btnUserMenu?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isHidden = userMenuDropdown.classList.toggle('hidden');
+  btnUserMenu.setAttribute('aria-expanded', String(!isHidden));
+});
+
+document.addEventListener('click', (e) => {
+  if (!userMenuDropdown || userMenuDropdown.classList.contains('hidden')) return;
+  if (!e.target.closest('.user-menu-wrap')) closeUserMenu();
+});
+
+// Presentation History modal
+const historyModal = el('studio-history-modal');
+const historyListEl = el('history-list');
+
+async function openHistoryModal() {
+  closeUserMenu();
+  if (!currentUser?.id || !historyModal) return;
+  historyModal.classList.remove('hidden');
+  historyModal.setAttribute('aria-hidden', 'false');
+  await renderHistoryList();
+}
+
+function closeHistoryModal() {
+  if (!historyModal) return;
+  historyModal.classList.add('hidden');
+  historyModal.setAttribute('aria-hidden', 'true');
+}
+
+async function renderHistoryList() {
+  if (!historyListEl || !currentUser?.id) return;
+  historyListEl.innerHTML = '<div class="history-empty">Đang tải lịch sử...</div>';
+  try {
+    const items = await listDeckHistory(currentUser.id);
+    if (!items.length) {
+      historyListEl.innerHTML = '<div class="history-empty">Chưa có bài thuyết trình nào được import.<br>Hãy bấm <strong>Import file .PPTX</strong> để lưu vào lịch sử.</div>';
+      return;
+    }
+    historyListEl.innerHTML = '';
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      const dateStr = item.importedAt ? new Date(item.importedAt).toLocaleString('vi-VN', { hour12: false }) : '';
+      row.innerHTML = `
+        <div class="history-item-main">
+          <div class="history-item-title">📄 ${escapeText(item.name)}</div>
+          <div class="history-item-meta">${item.slideCount} slides · ${escapeText(dateStr)}</div>
+        </div>
+        <button type="button" class="history-del-btn" title="Xóa khỏi lịch sử">🗑</button>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.history-del-btn')) return;
+        loadDeck(item.deck);
+        closeHistoryModal();
+        showToast(`📚 Đã mở lại "${item.name}" (${item.slideCount} slides)`);
+      });
+      row.querySelector('.history-del-btn').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await deleteDeckHistory(item.id);
+        renderHistoryList();
+      });
+      historyListEl.appendChild(row);
+    }
+  } catch (err) {
+    historyListEl.innerHTML = `<div class="history-empty">Lỗi tải lịch sử: ${escapeText(err.message)}</div>`;
+  }
+}
+
+el('menu-profile')?.addEventListener('click', () => { closeUserMenu(); openStudioProfile(); });
+el('menu-history')?.addEventListener('click', openHistoryModal);
 el('studio-user-btn')?.addEventListener('click', openStudioProfile);
 el('btn-close-studio-profile')?.addEventListener('click', closeStudioProfile);
+el('btn-close-studio-history')?.addEventListener('click', closeHistoryModal);
 el('studio-profile-modal')?.addEventListener('click', (e) => {
   if (e.target === el('studio-profile-modal')) closeStudioProfile();
+});
+historyModal?.addEventListener('click', (e) => {
+  if (e.target === historyModal) closeHistoryModal();
 });
 document.querySelectorAll('#sp-colors .sp-dot').forEach((dot) => {
   dot.addEventListener('click', () => {
@@ -933,7 +1019,8 @@ el('sp-form')?.addEventListener('submit', async (e) => {
   }
 });
 
-el('btn-studio-logout')?.addEventListener('click', async () => {
+el('menu-logout')?.addEventListener('click', async () => {
+  closeUserMenu();
   if (camera.running) camera.stop();
   await fetch('/api/auth/logout', { method: 'POST' });
   window.location.href = '/?auth=login';
