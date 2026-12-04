@@ -30,7 +30,7 @@ html, body {
 /* ============ 4-PANEL PRESENTER LAYOUT (Matches Wireframe) ============ */
 .app-shell {
   display: grid;
-  grid-template-columns: clamp(275px, 25vw, 345px) 1fr;
+  grid-template-columns: clamp(360px, 40vw, 600px) 1fr;
   gap: var(--gap);
   width: 100%;
   height: 100%;
