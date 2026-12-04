@@ -4,8 +4,8 @@
 
 const YUNET_URL = 'models/face_detection_yunet_2023mar.onnx';
 const SFACE_URL = 'models/face_recognition_sface_2021dec.onnx';
-const YUNET_W = 320;
-const YUNET_H = 240;
+const YUNET_W = 640;
+const YUNET_H = 640;
 const SFACE_SIZE = 112;
 
 export class FaceAuthEngine {
