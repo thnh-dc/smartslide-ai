@@ -465,6 +465,97 @@ $('btn-home-face-delete')?.addEventListener('click', async () => {
   }
 });
 
+// --- Fun Elastic Rubber-Band Captcha (always snaps back to "Siu đẹp zai") ---
+(function initElasticCaptcha() {
+  const wrap = $('elastic-wrap');
+  const knob = $('elastic-knob');
+  const pathBg = $('elastic-track-bg');
+  const pathFg = $('elastic-track-fg');
+  const note = $('fun-captcha-note');
+  if (!wrap || !knob || !pathBg || !pathFg) return;
+
+  const REST_X = 322;
+  const REST_Y = 30;
+  let kx = REST_X, ky = REST_Y;
+  let vx = 0, vy = 0;
+  let dragging = false;
+  let animId = null;
+
+  function render() {
+    // Control point pulls the elastic string while both endpoints (18,30) and (322,30) stay anchored!
+    const dx = kx - REST_X;
+    const dy = ky - REST_Y;
+    const cx = 170 + dx * 0.85;
+    const cy = 30 + dy * 1.35;
+    const d = `M 18 30 Q ${cx.toFixed(1)} ${cy.toFixed(1)} 322 30`;
+    pathBg.setAttribute('d', d);
+    pathFg.setAttribute('d', d);
+
+    knob.style.left = `${(kx / 340) * 100}%`;
+    knob.style.top = `${(ky / 60) * 100}%`;
+  }
+
+  function stepSpring() {
+    if (dragging) { animId = null; return; }
+    const fx = (REST_X - kx) * 0.24;
+    const fy = (REST_Y - ky) * 0.24;
+    vx = (vx + fx) * 0.72;
+    vy = (vy + fy) * 0.72;
+    kx += vx;
+    ky += vy;
+    render();
+    if (Math.abs(REST_X - kx) > 0.3 || Math.abs(REST_Y - ky) > 0.3 || Math.abs(vx) > 0.2 || Math.abs(vy) > 0.2) {
+      animId = requestAnimationFrame(stepSpring);
+    } else {
+      kx = REST_X; ky = REST_Y; vx = 0; vy = 0;
+      render();
+      animId = null;
+    }
+  }
+
+  function updateFromPointer(e) {
+    const r = wrap.getBoundingClientRect();
+    const rawX = ((e.clientX - r.left) / r.width) * 340;
+    const rawY = ((e.clientY - r.top) / r.height) * 60;
+    // Rubber-band resistance: stretches smoothly toward pointer, never lets go of "Siu đẹp zai"
+    const pullX = rawX - REST_X;
+    const pullY = rawY - REST_Y;
+    kx = REST_X + Math.tanh(pullX / 170) * 135;
+    ky = REST_Y + Math.tanh(pullY / 45) * 26;
+    render();
+    if (note) {
+      note.textContent = pullX < -40
+        ? 'Đừng cố kéo nữa, sự thật không thể thay đổi!'
+        : 'Đã xác nhận: Siu đẹp zai';
+    }
+  }
+
+  wrap.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    wrap.classList.add('dragging');
+    wrap.setPointerCapture?.(e.pointerId);
+    if (animId) { cancelAnimationFrame(animId); animId = null; }
+    updateFromPointer(e);
+  });
+
+  wrap.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    updateFromPointer(e);
+  });
+
+  const release = () => {
+    if (!dragging) return;
+    dragging = false;
+    wrap.classList.remove('dragging');
+    if (note) note.textContent = 'Đã xác nhận: Siu đẹp zai';
+    if (!animId) animId = requestAnimationFrame(stepSpring);
+  };
+
+  wrap.addEventListener('pointerup', release);
+  wrap.addEventListener('pointercancel', release);
+  render();
+})();
+
 // Boot: check session & handle ?auth=login redirect from studio.html
 async function init() {
   try {

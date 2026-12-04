@@ -140,6 +140,35 @@
           <label for="login-password">Mật khẩu</label>
           <input type="password" id="login-password" required placeholder="Nhập mật khẩu..." autocomplete="current-password">
         </div>
+
+        <!-- FUN ELASTIC CAPTCHA -->
+        <div class="fun-captcha" id="fun-captcha">
+          <div class="fun-captcha-title">Xác nhận bạn không phải là Robot</div>
+          <div class="fun-captcha-q">Mức độ đẹp trai của <strong>Nguyễn Thành Được</strong> là:</div>
+          <div class="elastic-wrap" id="elastic-wrap">
+            <svg class="elastic-svg" id="elastic-svg" viewBox="0 0 340 60" preserveAspectRatio="none">
+              <path id="elastic-track-bg" d="M 18 30 Q 170 30 322 30" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5" stroke-linecap="round"/>
+              <path id="elastic-track-fg" d="M 18 30 Q 170 30 322 30" fill="none" stroke="url(#elasticGrad)" stroke-width="5" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="elasticGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#a855f7"/>
+                </linearGradient>
+              </defs>
+              <circle cx="18" cy="30" r="4" fill="#64748b"/>
+              <circle cx="322" cy="30" r="4" fill="#a855f7"/>
+            </svg>
+            <div class="elastic-knob" id="elastic-knob" title="Thử kéo xem được không!"></div>
+          </div>
+          <div class="elastic-labels">
+            <span>Xấu</span>
+            <span>Bình thường</span>
+            <span>Đẹp</span>
+            <span class="active">Siu đẹp zai</span>
+          </div>
+          <div class="fun-captcha-note" id="fun-captcha-note">Đã xác nhận: Siu đẹp zai</div>
+        </div>
+
         <button type="submit" class="btn btn-primary btn-full">Đăng nhập</button>
       </form>
 
