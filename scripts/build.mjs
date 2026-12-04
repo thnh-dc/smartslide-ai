@@ -25,6 +25,8 @@ for (const f of STATIC_FILES) {
 
 await cp(join(ROOT, 'src'), join(OUT, 'src'), { recursive: true });
 await cp(join(ROOT, 'models'), join(OUT, 'models'), { recursive: true });
+await cp(join(ROOT, 'assets'), join(OUT, 'assets'), { recursive: true });
+await cp(join(ROOT, 'assets', 'logo.png'), join(OUT, 'logo.png'));
 
 // Copy JSZip browser bundle
 await cp(
