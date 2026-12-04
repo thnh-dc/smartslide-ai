@@ -5,9 +5,9 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleApiRequest, loadUsers } from './lib/authCore.mjs';
+import { handleApiRequest, loadUsers } from '../lib/authCore.mjs';
 
-const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.argv[2] || process.env.PORT || 5173);
 
 const TYPES = {
