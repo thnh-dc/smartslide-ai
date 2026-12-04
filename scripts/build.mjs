@@ -45,4 +45,12 @@ await cp(
   { recursive: true }
 );
 
+// Copy ONNX Runtime Web (for browser YuNet + SFace face recognition)
+await mkdir(join(OUT, 'vendor', 'ort'), { recursive: true });
+const ortDist = join(ROOT, 'node_modules', 'onnxruntime-web', 'dist');
+await cp(join(ortDist, 'ort.min.js'), join(OUT, 'vendor', 'ort', 'ort.min.js'));
+for (const f of ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.jsep.mjs']) {
+  try { await cp(join(ortDist, f), join(OUT, 'vendor', 'ort', f)); } catch { /* optional variant */ }
+}
+
 console.log('SmartSlide build complete -> public/');

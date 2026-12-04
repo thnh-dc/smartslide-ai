@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="assets/logo.png">
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/jszip.min.js"></script>
+  <script src="vendor/ort/ort.min.js"></script>
 </head>
 <body>
   <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
@@ -62,6 +63,7 @@
             <div id="webcam-status-text">Nhấn <strong>Bật Camera</strong> để điều khiển bằng tay</div>
           </div>
           <div class="gesture-hud">
+            <div class="face-id-pill" id="face-id-pill">Face ID: Chưa đăng ký</div>
             <div class="gesture-badge" id="gesture-badge">Chưa bật camera</div>
             <div class="gesture-progress"><div class="gesture-progress-bar" id="gesture-progress-bar"></div></div>
           </div>
@@ -102,6 +104,17 @@
               <option value="standard">Tiêu chuẩn</option>
               <option value="forgiving">Thoáng hơn (dễ nhận)</option>
             </select>
+          </div>
+          <div class="face-enroll-box">
+            <div class="face-enroll-head">
+              <strong>Xác thực gương mặt (Face ID)</strong>
+              <span id="face-enroll-status" class="face-status-tag">Chưa đăng ký</span>
+            </div>
+            <p class="face-enroll-desc">Khi xác thực đạt từ 65% trở lên, bạn được điều khiển slide ngay mà không cần giơ 3 ngón tay mỗi khi tay rời khung hình.</p>
+            <div class="face-enroll-actions">
+              <button type="button" id="btn-face-enroll" class="btn btn-sm btn-primary">Đăng ký gương mặt</button>
+              <button type="button" id="btn-face-delete" class="btn btn-sm btn-ghost hidden">Xóa dữ liệu</button>
+            </div>
           </div>
           <div class="gesture-guide">
             <div class="guide-item"><span>🤟</span><div><strong>Giơ 3 ngón (trỏ-giữa-áp út) 0.35s</strong><small>Xác nhận từng bàn tay (tối đa 2 tay, rời khung tự hủy)</small></div></div>

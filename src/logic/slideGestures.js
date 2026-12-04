@@ -99,14 +99,16 @@ export class SlideGestureController {
     this._twoHandBaseDist = null;
   }
 
-  update(hands, t, currentZoom = 1, boardOpen = false) {
+  update(hands, t, currentZoom = 1, boardOpen = false, faceVerified = false) {
     const events = [];
     let laser = { active: false, x: this._laserX, y: this._laserY };
     let peace = { active: false, x: this._peaceX, y: this._peaceY };
     let pinky = { active: false, x: this._pinkyX, y: this._pinkyY };
     let eraser = { active: false, x: this._eraserX, y: this._eraserY };
     let zoom = null;
-    let badge = '🔒 Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
+    let badge = faceVerified
+      ? 'Face ID đã xác thực — Đưa tay để điều khiển ngay'
+      : 'Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
     let holdProgress = 0;
     let pose = NONE;
 
@@ -115,81 +117,89 @@ export class SlideGestureController {
     const centers = list.map(palmCenter);
     const usedListIdx = new Set();
     const confirmedIndices = [];
-
-    // 1) Match existing locked hands to current frame (greedy nearest neighbor)
-    const survivingLocked = [];
-    for (const lh of this.lockedHands) {
-      let bestIdx = -1;
-      let bestD = MAX_TRACK_DIST;
-      for (let i = 0; i < list.length; i++) {
-        if (usedListIdx.has(i)) continue;
-        const d = dist2(centers[i], lh.pos);
-        if (d < bestD) {
-          bestD = d;
-          bestIdx = i;
-        }
-      }
-      if (bestIdx !== -1) {
-        usedListIdx.add(bestIdx);
-        lh.pos = centers[bestIdx];
-        lh.lostSince = null;
-        survivingLocked.push(lh);
-        confirmedIndices.push(bestIdx);
-      } else {
-        if (lh.lostSince === null) lh.lostSince = t;
-        if (t - lh.lostSince < LOST_GRACE_S) {
-          survivingLocked.push(lh);
-        } else {
-          events.push({ type: 'handUnlocked', remaining: survivingLocked.length });
-        }
-      }
-    }
-    this.lockedHands = survivingLocked;
-
-    // 2) Check if any unconfirmed hand (up to max 2 total) is holding 3 fingers for 0.35s
     let armingIndex = -1;
     let armingProgress = 0;
-    if (this.lockedHands.length < 2) {
-      let candIdx = -1;
-      let bestD = Infinity;
-      for (let i = 0; i < list.length; i++) {
-        if (usedListIdx.has(i)) continue;
-        if (classify(list[i], this.profile) === THREE) {
-          const d = this._armingPos ? dist2(centers[i], this._armingPos) : 0;
+
+    if (faceVerified) {
+      // Face verified >= 65%: bypass 3-finger confirmation and auto-lock detected hands (up to 2)
+      this._armingSince = null;
+      this._armingPos = null;
+      this.lockedHands = centers.map((c) => ({ pos: c, lostSince: null }));
+      for (let i = 0; i < list.length; i++) confirmedIndices.push(i);
+    } else {
+      // 1) Match existing locked hands to current frame (greedy nearest neighbor)
+      const survivingLocked = [];
+      for (const lh of this.lockedHands) {
+        let bestIdx = -1;
+        let bestD = MAX_TRACK_DIST;
+        for (let i = 0; i < list.length; i++) {
+          if (usedListIdx.has(i)) continue;
+          const d = dist2(centers[i], lh.pos);
           if (d < bestD) {
             bestD = d;
-            candIdx = i;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx !== -1) {
+          usedListIdx.add(bestIdx);
+          lh.pos = centers[bestIdx];
+          lh.lostSince = null;
+          survivingLocked.push(lh);
+          confirmedIndices.push(bestIdx);
+        } else {
+          if (lh.lostSince === null) lh.lostSince = t;
+          if (t - lh.lostSince < LOST_GRACE_S) {
+            survivingLocked.push(lh);
+          } else {
+            events.push({ type: 'handUnlocked', remaining: survivingLocked.length });
           }
         }
       }
+      this.lockedHands = survivingLocked;
 
-      if (candIdx !== -1) {
-        const c = centers[candIdx];
-        if (this._armingSince === null || (this._armingPos && dist2(c, this._armingPos) > MAX_TRACK_DIST)) {
-          this._armingSince = t;
+      // 2) Check if any unconfirmed hand (up to max 2 total) is holding 3 fingers for 0.35s
+      if (this.lockedHands.length < 2) {
+        let candIdx = -1;
+        let bestD = Infinity;
+        for (let i = 0; i < list.length; i++) {
+          if (usedListIdx.has(i)) continue;
+          if (classify(list[i], this.profile) === THREE) {
+            const d = this._armingPos ? dist2(centers[i], this._armingPos) : 0;
+            if (d < bestD) {
+              bestD = d;
+              candIdx = i;
+            }
+          }
         }
-        this._armingPos = c;
-        armingIndex = candIdx;
-        const held = t - this._armingSince;
-        armingProgress = clamp01(held / CONFIRM_HOLD_S);
 
-        if (held >= CONFIRM_HOLD_S) {
-          this.lockedHands.push({ pos: c, lostSince: null });
-          confirmedIndices.push(candIdx);
-          usedListIdx.add(candIdx);
+        if (candIdx !== -1) {
+          const c = centers[candIdx];
+          if (this._armingSince === null || (this._armingPos && dist2(c, this._armingPos) > MAX_TRACK_DIST)) {
+            this._armingSince = t;
+          }
+          this._armingPos = c;
+          armingIndex = candIdx;
+          const held = t - this._armingSince;
+          armingProgress = clamp01(held / CONFIRM_HOLD_S);
+
+          if (held >= CONFIRM_HOLD_S) {
+            this.lockedHands.push({ pos: c, lostSince: null });
+            confirmedIndices.push(candIdx);
+            usedListIdx.add(candIdx);
+            this._armingSince = null;
+            this._armingPos = null;
+            armingIndex = -1;
+            this._swipeCooldownUntil = t + 0.45;
+            events.push({ type: 'handLocked', count: this.lockedHands.length });
+          }
+        } else {
           this._armingSince = null;
           this._armingPos = null;
-          armingIndex = -1;
-          this._swipeCooldownUntil = t + 0.45;
-          events.push({ type: 'handLocked', count: this.lockedHands.length });
         }
       } else {
         this._armingSince = null;
         this._armingPos = null;
       }
-    } else {
-      this._armingSince = null;
-      this._armingPos = null;
     }
 
     // If no confirmed hands are currently visible

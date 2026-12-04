@@ -9,6 +9,7 @@ import { parsePptxFile } from './pptxParser.js';
 import { createDemoDeck } from './demoDeck.js';
 import { SlideEngine, TRANSITIONS } from './slideEngine.js';
 import { saveDeckToHistory, listDeckHistory, deleteDeckHistory } from './deckHistory.js';
+import { FaceAuthEngine } from './faceAuth.js';
 
 // DOM refs
 const el = (id) => document.getElementById(id);
@@ -61,7 +62,16 @@ const btnTimerReset = el('btn-timer-reset');
 const engine = new SlideEngine(stageEl);
 const camera = new HandCamera(videoEl);
 const gestures = new SlideGestureController();
+const faceAuth = new FaceAuthEngine();
 const channel = new BroadcastChannel('smartslide-hdmi-sync');
+
+// Face ID live verification state
+const FACE_VERIFY_THRESHOLD = 65; // >= 65% bypasses 3-finger confirmation
+let faceScorePct = 0;
+let faceVerified = false;
+let faceLastVerifiedAt = 0;
+let faceLastCheckAt = 0;
+let faceCheckBusy = false;
 
 // App state
 let deck = null;
@@ -585,7 +595,50 @@ function runTrackingLoop() {
 
     if (gestureEnabled) {
       const t = performance.now() / 1000;
-      const res = gestures.update(hands, t, currentZoom, boardOpen);
+
+      // Periodic Face ID verification (~every 500ms) when user has registered face data
+      if (currentUser?.hasFaceData && currentUser.faceDescriptors?.length) {
+        if (!faceAuth.ready && !faceAuth.loading) {
+          faceAuth.init((st) => {
+            if (st && el('face-id-pill')) el('face-id-pill').textContent = st;
+          }).catch((e) => console.warn('FaceAuth init error:', e));
+        } else if (faceAuth.ready && !faceCheckBusy && t - faceLastCheckAt >= 0.5) {
+          faceLastCheckAt = t;
+          faceCheckBusy = true;
+          (async () => {
+            try {
+              const box = await faceAuth.detectFace(videoEl);
+              if (box) {
+                const emb = await faceAuth.extractEmbedding(videoEl, box);
+                faceScorePct = faceAuth.matchScorePct(emb, currentUser.faceDescriptors);
+                if (faceScorePct >= FACE_VERIFY_THRESHOLD) {
+                  faceLastVerifiedAt = performance.now() / 1000;
+                }
+              } else {
+                faceScorePct = 0;
+              }
+            } catch {
+              // ignore single frame error
+            } finally {
+              faceCheckBusy = false;
+            }
+          })();
+        }
+
+        // Maintain verified state with 2.0s grace window for brief head turns
+        faceVerified = (t - faceLastVerifiedAt) <= 2.0 && faceLastVerifiedAt > 0;
+        const pill = el('face-id-pill');
+        if (pill && faceAuth.ready) {
+          pill.classList.toggle('verified', faceVerified);
+          pill.textContent = faceVerified
+            ? `Face ID: ${faceScorePct}% (Đã xác thực)`
+            : `Face ID: ${faceScorePct}% (< 65%)`;
+        }
+      } else {
+        faceVerified = false;
+      }
+
+      const res = gestures.update(hands, t, currentZoom, boardOpen, faceVerified);
       drawHandSkeleton(canvasEl, hands, res.pose, res.confirmedIndices, res.armingIndex);
 
       gestureBadge.textContent = res.badge;
@@ -854,8 +907,87 @@ function renderStudioUser() {
   }
   if (el('studio-user-name')) el('studio-user-name').textContent = currentUser.fullName;
   if (el('studio-user-email')) el('studio-user-email').textContent = currentUser.username || currentUser.email;
-  el('btn-studio-admin')?.classList.toggle('hidden', !currentUser.isAdmin);
+  updateFaceEnrollUI();
 }
+
+function updateFaceEnrollUI() {
+  const has = Boolean(currentUser?.hasFaceData);
+  const tag = el('face-enroll-status');
+  const delBtn = el('btn-face-delete');
+  const enrollBtn = el('btn-face-enroll');
+  const pill = el('face-id-pill');
+  if (tag) {
+    tag.textContent = has ? `Đã đăng ký (${currentUser.faceDescriptors.length} mẫu)` : 'Chưa đăng ký';
+    tag.classList.toggle('ready', has);
+  }
+  if (delBtn) delBtn.classList.toggle('hidden', !has);
+  if (enrollBtn) enrollBtn.textContent = has ? 'Cập nhật gương mặt' : 'Đăng ký gương mặt';
+  if (pill && !has) {
+    pill.classList.remove('verified');
+    pill.textContent = 'Face ID: Chưa đăng ký';
+  }
+}
+
+el('btn-face-enroll')?.addEventListener('click', async () => {
+  if (!camera.running) {
+    showToast('Vui lòng bật Camera trước khi đăng ký gương mặt.');
+    return;
+  }
+  const btn = el('btn-face-enroll');
+  btn.disabled = true;
+  const oldLabel = btn.textContent;
+  try {
+    btn.textContent = 'Đang tải mô hình...';
+    await faceAuth.init();
+    const descriptors = [];
+    for (let i = 0; i < 3; i++) {
+      btn.textContent = `Đang chụp mẫu ${i + 1}/3...`;
+      const box = await faceAuth.detectFace(videoEl);
+      if (!box) throw new Error('Không phát hiện rõ gương mặt trong webcam. Hãy nhìn thẳng vào camera.');
+      const emb = await faceAuth.extractEmbedding(videoEl, box);
+      if (!emb) throw new Error('Không thể trích xuất đặc trưng gương mặt.');
+      descriptors.push(emb);
+      await new Promise((r) => setTimeout(r, 320));
+    }
+
+    btn.textContent = 'Đang lưu...';
+    const res = await fetch('/api/auth/face', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ descriptors }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
+    currentUser = data.user;
+    faceLastVerifiedAt = performance.now() / 1000;
+    faceScorePct = 100;
+    updateFaceEnrollUI();
+    showToast('Đã đăng ký gương mặt thành công!');
+  } catch (err) {
+    showToast(`Lỗi đăng ký gương mặt: ${err.message || err}`);
+  } finally {
+    btn.disabled = false;
+    updateFaceEnrollUI();
+    if (!btn.textContent) btn.textContent = oldLabel;
+  }
+});
+
+el('btn-face-delete')?.addEventListener('click', async () => {
+  if (!confirm('Xóa dữ liệu gương mặt đã đăng ký của tài khoản này?')) return;
+  try {
+    const res = await fetch('/api/auth/face', { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể xóa.');
+    currentUser = data.user;
+    faceVerified = false;
+    faceScorePct = 0;
+    faceLastVerifiedAt = 0;
+    updateFaceEnrollUI();
+    showToast('Đã xóa dữ liệu gương mặt.');
+  } catch (err) {
+    showToast(`Lỗi: ${err.message}`);
+  }
+});
 
 function openStudioProfile() {
   if (!currentUser) return;

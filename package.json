@@ -10,10 +10,18 @@
     "start": "node scripts/server.mjs",
     "build": "node scripts/build.mjs"
   },
-  "keywords": ["pptx", "slides", "presentation", "mediapipe", "hand-tracking", "gestures"],
+  "keywords": [
+    "pptx",
+    "slides",
+    "presentation",
+    "mediapipe",
+    "hand-tracking",
+    "gestures"
+  ],
   "license": "MIT",
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.0.1",
-    "jszip": "^3.10.1"
+    "jszip": "^3.10.1",
+    "onnxruntime-web": "^1.31.1"
   }
 }

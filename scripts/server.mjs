@@ -50,6 +50,8 @@ createServer(async (req, res) => {
       relPath = '/node_modules/jszip/dist/jszip.min.js';
     } else if (relPath.startsWith('/vendor/mediapipe/')) {
       relPath = '/node_modules/@mediapipe/tasks-vision/' + relPath.slice('/vendor/mediapipe/'.length);
+    } else if (relPath.startsWith('/vendor/ort/')) {
+      relPath = '/node_modules/onnxruntime-web/dist/' + relPath.slice('/vendor/ort/'.length);
     }
 
     let filePath = normalize(join(ROOT, relPath));
