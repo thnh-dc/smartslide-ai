@@ -7,7 +7,6 @@ import { SlideGestureController } from './logic/slideGestures.js';
 import { drawHandSkeleton } from './webcamOverlay.js';
 import { parsePptxFile } from './pptxParser.js';
 import { parsePdfFile } from './pdfParser.js';
-import { createDemoDeck } from './demoDeck.js';
 import { SlideEngine, TRANSITIONS } from './slideEngine.js';
 import { saveDeckToHistory, listDeckHistory, deleteDeckHistory } from './deckHistory.js';
 import { FaceAuthEngine } from './faceAuth.js';
@@ -26,7 +25,6 @@ const gestureProgressBar = el('gesture-progress-bar');
 
 const btnImport = el('btn-import');
 const pptxInput = el('pptx-input');
-const btnDemo = el('btn-demo');
 const deckNameEl = el('deck-name');
 const deckCountEl = el('deck-count');
 const slideListEl = el('slide-list');
@@ -374,10 +372,6 @@ pptxInput.addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   pptxInput.value = '';
   handlePptxFile(file);
-});
-btnDemo.addEventListener('click', () => {
-  loadDeck(createDemoDeck());
-  showToast('✨ Đã tải bộ slide mẫu');
 });
 
 let dragDepth = 0;
@@ -1477,7 +1471,26 @@ el('menu-logout')?.addEventListener('click', async () => {
     }
     currentUser = data.user;
     renderStudioUser();
-    loadDeck(createDemoDeck());
+    // Show clean empty state until user imports a .pptx/.pdf or opens one from History
+    loadDeck({
+      name: 'Chưa có bài thuyết trình',
+      width: 960,
+      height: 540,
+      slides: [{
+        index: 0,
+        title: 'Chờ import bài thuyết trình',
+        notes: '',
+        html: `<div class="pptx-slide-canvas" style="width:960px;height:540px;background:radial-gradient(circle at center,#132038 0%,#060b16 100%);color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px;">
+          <div style="font-size:13px;font-weight:700;letter-spacing:0.12em;color:#38bdf8;margin-bottom:12px;">SMARTSLIDE STUDIO</div>
+          <h2 style="font-size:32px;font-weight:800;margin-bottom:12px;color:#f8fafc;">Chưa có bài thuyết trình</h2>
+          <p style="font-size:16px;color:#94a3b8;max-width:540px;line-height:1.55;">Bấm <strong>Import .PPTX / .PDF</strong> ở cột bên trái, kéo thả tệp trực tiếp vào đây, hoặc mở lại bài cũ trong <strong>Menu (☰) → Lịch sử thuyết trình</strong>.</p>
+        </div>`,
+      }],
+    });
+    deckCountEl.textContent = '0 slides';
+    curSlideNum.textContent = '0';
+    totalSlideNum.textContent = '0';
+    slideListEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:18px 8px;">Chưa có slide nào. Hãy import tệp .PPTX hoặc .PDF.</div>';
   } catch {
     window.location.replace('/?auth=login&next=studio.html');
   }
