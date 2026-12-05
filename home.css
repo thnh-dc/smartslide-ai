@@ -633,6 +633,131 @@ body {
 .elastic-labels .active { color: #c084fc; font-weight: 700; }
 .fun-captcha-note { font-size: 11.5px; color: #6ee7b7; margin-top: 6px; text-align: right; font-weight: 600; }
 
+/* Floating Action Buttons (Bottom-Right) */
+.fab-stack {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fab-btn {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.fab-btn:hover {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+.fab-guide {
+  background: #1e293b;
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+.fab-guide:hover { background: #26354d; color: #7dd3fc; }
+.fab-ico { width: 23px; height: 23px; }
+.fab-zalo {
+  background: #0068FF;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.fab-zalo:hover { background: #0058d9; }
+.fab-zalo-svg { width: 32px; height: 32px; display: block; }
+
+.fab-tooltip {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid var(--border-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.fab-btn:hover .fab-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* User Guide Modal */
+.modal-guide { max-width: 760px; }
+.guide-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding-right: 32px;
+}
+.guide-modal-head h2 { font-size: 19px; font-weight: 800; }
+.guide-sections { display: flex; flex-direction: column; gap: 16px; }
+.guide-block {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.guide-block h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 8px;
+}
+.guide-list {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.guide-list code {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.guide-table-wrap { overflow-x: auto; }
+.guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.guide-table th, .guide-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  color: #cbd5e1;
+}
+.guide-table th {
+  color: #94a3b8;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(15, 23, 42, 0.7);
+}
+.guide-table tr:last-child td { border-bottom: none; }
+
 /* Responsive */
 @media (max-width: 960px) {
   .hero-grid { grid-template-columns: 1fr; gap: 32px; }

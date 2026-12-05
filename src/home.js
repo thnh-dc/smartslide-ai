@@ -18,6 +18,7 @@ const authModal = $('auth-modal');
 const authError = $('auth-error');
 const formLogin = $('form-login');
 const formRegister = $('form-register');
+const guideModal = $('guide-modal');
 
 const profileModal = $('profile-modal');
 const profileMsg = $('profile-msg');
@@ -123,11 +124,13 @@ function updateHomeFaceUI() {
 document.querySelectorAll('.modal-close').forEach((btn) => {
   btn.addEventListener('click', () => hideModal($(btn.dataset.close)));
 });
-[authModal, profileModal].forEach((m) => {
+[authModal, profileModal, guideModal].forEach((m) => {
+  if (!m) return;
   m.addEventListener('click', (e) => {
     if (e.target === m) hideModal(m);
   });
 });
+$('btn-open-guide')?.addEventListener('click', () => showModal(guideModal));
 document.querySelectorAll('.m-tab').forEach((btn) => {
   btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
 });
