@@ -36,9 +36,3 @@ npm start
 ```
 
 Sau đó mở trình duyệt tại `http://localhost:5173`.
-
-## Deploy trên Vercel
-
-1. Đẩy source lên GitHub và import vào Vercel (tự đọc cấu hình từ `vercel.json`).
-2. Trong tab **Storage** của Vercel, tạo và kết nối **Upstash Redis** (gói miễn phí).
-3. Trong **Settings → Environment Variables**, thêm biến `SESSION_SECRET` (chuỗi ngẫu nhiên bất kỳ) rồi Redeploy.
