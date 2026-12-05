@@ -1,5 +1,5 @@
 // Admin System Management Dashboard Controller.
-// Supports User CRUD, Face ID reset, Status/Role filtering, CSV Export, System Settings, and Audit Logs.
+// Supports User CRUD, Facial Authentication reset, Status/Role filtering, CSV Export, System Settings, and Audit Logs.
 
 const $ = (id) => document.getElementById(id);
 
@@ -189,15 +189,15 @@ tbody.addEventListener('click', async (e) => {
     flash(nextStatus === 'locked' ? `Đã khóa tài khoản ${user.email}` : `Đã mở khóa tài khoản ${user.email}`);
     loadOverview();
   } else if (act === 'clear-face') {
-    if (!confirm(`Xóa dữ liệu Face ID của "${user.fullName}"?`)) return;
+    if (!confirm(`Xóa dữ liệu Facial Authentication của "${user.fullName}"?`)) return;
     const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clearFace: true }),
     });
     const data = await res.json();
-    if (!res.ok) return flash(data.error || 'Lỗi xóa Face ID.', true);
-    flash(`Đã xóa dữ liệu Face ID của ${user.fullName}`);
+    if (!res.ok) return flash(data.error || 'Lỗi xóa Facial Authentication.', true);
+    flash(`Đã xóa dữ liệu Facial Authentication của ${user.fullName}`);
     loadOverview();
   } else if (act === 'reset-pw') {
     const newPassword = prompt(`Nhập mật khẩu mới (>= 6 ký tự) cho ${user.fullName}:`);
@@ -223,7 +223,7 @@ tbody.addEventListener('click', async (e) => {
 
 // Export CSV
 $('btn-export-csv').addEventListener('click', () => {
-  const headers = ['ID', 'Họ tên', 'Email', 'Đơn vị', 'Vai trò', 'Quyền', 'Face ID', 'Trạng thái', 'Ngày tạo', 'Đăng nhập gần nhất'];
+  const headers = ['ID', 'Họ tên', 'Email', 'Đơn vị', 'Vai trò', 'Quyền', 'Facial Authentication', 'Trạng thái', 'Ngày tạo', 'Đăng nhập gần nhất'];
   const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [headers.join(',')];
   for (const u of allUsers) {

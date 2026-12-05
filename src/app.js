@@ -66,7 +66,7 @@ const gestures = new SlideGestureController();
 const faceAuth = new FaceAuthEngine();
 const channel = new BroadcastChannel('smartslide-hdmi-sync');
 
-// Face ID live verification + tracking lock state
+// Facial Authentication live verification + tracking lock state
 const FACE_VERIFY_THRESHOLD = 65; // >= 65% locks the verified face until they leave the frame
 const FACE_LOST_GRACE_S = 1.8;    // unlock only when person truly leaves frame (not occluded by hand)
 let faceScorePct = 0;
@@ -610,7 +610,7 @@ function runTrackingLoop() {
     if (gestureEnabled) {
       const t = performance.now() / 1000;
 
-      // Periodic Face ID check:
+      // Periodic Facial Authentication check:
       // - When NOT locked: run YuNet + SFace to find & verify owner (>= 65%), then LOCK onto that face.
       // - When LOCKED: ONLY run lightweight YuNet tracking on the locked face (NO SFace on other people!)
       //   until the locked person leaves the webcam frame (> 1.0s).
@@ -744,8 +744,8 @@ function runTrackingLoop() {
           const distLabel = `~${(gestures.distanceM || 0.8).toFixed(1)}m`;
           pill.classList.toggle('verified', faceVerified);
           pill.textContent = faceVerified
-            ? `Face ID: ${faceScorePct}% (Đã khóa · ${distLabel})`
-            : `Face ID: ${faceScorePct}% (< 65% · ${distLabel})`;
+            ? `Facial Authentication: ${faceScorePct}% (Đã khóa · ${distLabel})`
+            : `Facial Authentication: ${faceScorePct}% (< 65% · ${distLabel})`;
         }
       } else {
         faceVerified = false;
@@ -1057,7 +1057,7 @@ function updateFaceEnrollUI() {
   if (enrollBtn) enrollBtn.textContent = has ? 'Cập nhật gương mặt' : 'Đăng ký gương mặt';
   if (pill && !has) {
     pill.classList.remove('verified');
-    pill.textContent = 'Face ID: Chưa đăng ký';
+    pill.textContent = 'Facial Authentication: Chưa đăng ký';
   }
 }
 

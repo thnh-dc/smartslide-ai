@@ -1,5 +1,5 @@
 // Homepage controller: handles email registration, login, logout, profile management,
-// and interactive 3-5 photo Face ID enrollment.
+// and interactive 3-5 photo Facial Authentication enrollment.
 
 import { FaceAuthEngine } from './faceAuth.js';
 

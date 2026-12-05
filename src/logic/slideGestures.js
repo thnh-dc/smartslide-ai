@@ -131,7 +131,7 @@ export class SlideGestureController {
     let eraser = { active: false, x: this._eraserX, y: this._eraserY };
     let zoom = null;
     let badge = faceVerified
-      ? 'Face ID đã xác thực — Đưa tay để điều khiển ngay'
+      ? 'Facial Authentication đã xác thực — Đưa tay để điều khiển ngay'
       : 'Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
     let holdProgress = 0;
     let pose = NONE;
