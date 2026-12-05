@@ -3,119 +3,281 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SmartSlide —Công cụ điều khiển trình chiếu sldie bằng cử chỉ tay</title>
+  <title>SmartSlide — Giải Pháp Trình Chiếu Slide Thông Minh Bằng Cử Chỉ Tay</title>
   <link rel="icon" type="image/png" href="assets/logo.png">
   <link rel="stylesheet" href="home.css">
   <script src="vendor/ort/ort.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 </head>
 <body>
+  <!-- NAVIGATION -->
   <header class="navbar">
-    <a class="brand" href="/">
-      <img class="brand-logo-img" src="assets/logo.png" alt="SmartSlide Logo">
-      <span>SmartSlide <strong></strong></span>
-    </a>
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <img class="brand-logo-img" src="assets/logo.png" alt="SmartSlide Logo">
+        <span class="brand-text">SmartSlide</span>
+      </a>
 
-    <nav class="nav-links">
-      <a href="#features">Tính năng</a>
-      <a href="#gestures">Cử chỉ tay</a>
-      <a href="#hdmi">Xuất HDMI</a>
-    </nav>
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#features">Tính năng</a>
+        <a href="#gestures">Cử chỉ tay</a>
+        <a href="#hdmi">Chế độ HDMI</a>
+      </nav>
 
-    <div class="nav-auth" id="nav-auth-guest">
-      <button id="btn-open-login" class="btn btn-ghost">Đăng nhập</button>
-      <button id="btn-open-register" class="btn btn-primary">Đăng ký bằng Email</button>
-    </div>
+      <div class="nav-auth" id="nav-auth-guest">
+        <button id="btn-open-login" class="btn btn-ghost">Đăng nhập</button>
+        <button id="btn-open-register" class="btn btn-primary">Đăng ký bằng Email</button>
+      </div>
 
-    <div class="nav-auth hidden" id="nav-auth-user">
-      <button id="btn-open-profile" class="user-chip" title="Quản lý thông tin cá nhân">
-        <span class="avatar" id="nav-avatar">U</span>
-        <span class="user-chip-name" id="nav-username">Người dùng</span>
-      </button>
-      <a href="admin.html" id="nav-admin-link" class="btn btn-primary hidden">Quản trị</a>
-      <a href="studio.html" id="nav-studio-link" class="btn btn-accent">Vào trình chiếu</a>
-      <button id="btn-logout" class="btn btn-ghost">Đăng xuất</button>
+      <div class="nav-auth hidden" id="nav-auth-user">
+        <button id="btn-open-profile" class="user-chip" title="Quản lý thông tin cá nhân">
+          <span class="avatar" id="nav-avatar">U</span>
+          <span class="user-chip-name" id="nav-username">Người dùng</span>
+        </button>
+        <a href="admin.html" id="nav-admin-link" class="btn btn-primary hidden">Quản trị</a>
+        <a href="studio.html" id="nav-studio-link" class="btn btn-accent">Vào trình chiếu</a>
+        <button id="btn-logout" class="btn btn-ghost">Đăng xuất</button>
+      </div>
     </div>
   </header>
 
   <main>
-    <!-- HERO -->
-    <section class="hero">
-      <div class="hero-glow"></div>
-      <div class="hero-badge">AI HAND GESTURE · PPTX · HDMI DUAL-SCREEN</div>
-      <h1>Trình chiếu <span>không chạm</span><br>điều khiển hoàn toàn bằng cử chỉ tay</h1>
-      <p class="hero-sub">
-        Import trực tiếp file <strong>.PPTX</strong>, trình chiếu với 8 hiệu ứng 3D mượt mà,
-        bảng vẽ trắng thông minh, bút laser AI và tách biệt màn hình HDMI — chạy 100% bảo mật trên máy của bạn.
-      </p>
-      <div class="hero-cta">
-        <button id="btn-hero-start" class="btn btn-primary btn-lg">Bắt đầu trình chiếu ngay</button>
-        <button id="btn-hero-register" class="btn btn-ghost btn-lg">Tạo tài khoản miễn phí</button>
+    <!-- ENTERPRISE SPLIT HERO -->
+    <section class="hero-section">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-badge">
+            <i data-lucide="cpu" class="ico-xs"></i>
+            <span>ON-DEVICE COMPUTER VISION · PPTX · HDMI DUAL-SCREEN</span>
+          </div>
+          <h1>Trình chiếu <span>không chạm</span> chuyên nghiệp cho giảng dạy & doanh nghiệp</h1>
+          <p class="hero-sub">
+            Import trực tiếp tệp <strong>.PPTX</strong>, điều khiển toàn bộ bài thuyết trình bằng cử chỉ bàn tay,
+            xác thực gương mặt chủ tài khoản (Face ID), bảng vẽ trắng tương tác và xuất màn hình HDMI riêng biệt — xử lý 100% cục bộ trên trình duyệt.
+          </p>
+          <div class="hero-cta">
+            <button id="btn-hero-start" class="btn btn-primary btn-lg">
+              <span>Bắt đầu trình chiếu ngay</span>
+              <i data-lucide="arrow-right" class="ico-sm"></i>
+            </button>
+            <button id="btn-hero-register" class="btn btn-ghost btn-lg">Tạo tài khoản miễn phí</button>
+          </div>
+          <div class="hero-note" id="hero-auth-note">
+            Vui lòng đăng ký tài khoản bằng email và đăng nhập để sử dụng hệ thống trình chiếu.
+          </div>
+
+          <div class="hero-metrics">
+            <div class="metric-item">
+              <strong>100%</strong>
+              <span>Xử lý AI cục bộ</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric-item">
+              <strong>8 Hiệu ứng</strong>
+              <span>Chuyển cảnh 3D GPU</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric-item">
+              <strong>Face ID</strong>
+              <span>Phân biệt đa người</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ENTERPRISE PRODUCT MOCKUP -->
+        <div class="hero-visual" aria-hidden="true">
+          <div class="preview-window">
+            <div class="preview-topbar">
+              <div class="preview-dots"><span></span><span></span><span></span></div>
+              <div class="preview-url">smartslide.app / studio</div>
+              <div class="preview-pill"><i data-lucide="shield-check" class="ico-xs"></i> Face ID 92%</div>
+            </div>
+            <div class="preview-body">
+              <div class="preview-left">
+                <div class="preview-cam">
+                  <div class="preview-cam-frame">
+                    <i data-lucide="scan-face" class="ico-lg"></i>
+                  </div>
+                  <div class="preview-cam-bar"></div>
+                </div>
+                <div class="preview-tools">
+                  <div class="p-line w-80"></div>
+                  <div class="p-line w-60"></div>
+                  <div class="p-line w-90"></div>
+                  <div class="p-line w-70"></div>
+                </div>
+              </div>
+              <div class="preview-right">
+                <div class="preview-stage">
+                  <div class="preview-stage-badge">HDMI OUTPUT READY</div>
+                  <div class="preview-stage-title">SmartSlide Presentation</div>
+                  <div class="preview-stage-bars">
+                    <span></span><span></span><span></span>
+                  </div>
+                </div>
+                <div class="preview-controls">
+                  <span class="p-chip">3D Cube</span>
+                  <span class="p-chip">Sorter</span>
+                  <span class="p-chip">Bảng vẽ</span>
+                  <span class="p-chip accent">Xuất HDMI</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="hero-note" id="hero-auth-note">
-        🔒 Vui lòng đăng ký tài khoản bằng email và đăng nhập để sử dụng hệ thống trình chiếu.
+    </section>
+
+    <!-- ENTERPRISE HIGHLIGHTS BAR -->
+    <section class="trust-bar">
+      <div class="container trust-grid">
+        <div class="trust-item"><i data-lucide="lock" class="ico-sm"></i><span>Video webcam không rời khỏi thiết bị</span></div>
+        <div class="trust-item"><i data-lucide="file-spreadsheet" class="ico-sm"></i><span>Đọc trực tiếp tệp PowerPoint (.PPTX)</span></div>
+        <div class="trust-item"><i data-lucide="monitor-play" class="ico-sm"></i><span>Đồng bộ 2 màn hình HDMI thời gian thực</span></div>
+        <div class="trust-item"><i data-lucide="users" class="ico-sm"></i><span>Khóa tay theo chủ tài khoản chống nhiễu</span></div>
       </div>
     </section>
 
     <!-- FEATURES -->
     <section class="section" id="features">
-      <div class="section-head">
-        <span class="kicker">TÍNH NĂNG NỔI BẬT</span>
-        <h2>Hỗ trợ bộ công cụ cho bài thuyết trình chuyên nghiệp</h2>
-      </div>
-      <div class="feature-grid">
-        <article class="f-card">
-          <div class="f-icon">📂</div>
-          <h3>Import trực tiếp .PPTX</h3>
-          <p>Đọc file PowerPoint trực tiếp trên trình duyệt, giữ nguyên bố cục, hình ảnh, bảng, màu sắc và ghi chú diễn giả.</p>
-        </article>
-        <article class="f-card">
-          <div class="f-icon">🎬</div>
-          <h3>8 Hiệu ứng chuyển cảnh 3D</h3>
-          <p>3D Cube, Card Flip, Depth Parallax, Zoom Glow, Split Curtain, Vortex Spin, Cinematic Fade và Auto Mix.</p>
-        </article>
-        <article class="f-card">
-          <div class="f-icon">🤖</div>
-          <h3>Khóa bàn tay thông minh</h3>
-          <p>Hỗ trợ tối đa 2 bàn tay, xác nhận độc lập điều khiển — tránh nhiễu từ người xung quanh.</p>
-        </article>
-        <article class="f-card">
-          <div class="f-icon">📝</div>
-          <h3>Board Mode</h3>
-          <p>Hỗ trợ bảng vẽ minh họa nội dung, thuật ngữ</p>
-        </article>
-        <article class="f-card">
-          <div class="f-icon">⊞</div>
-          <h3>Slide Sorter</h3>
-          <p>Hiển thị trực quan - chọn chuyển slide nhanh từ xa</p>
-        </article>
-        <article class="f-card" id="hdmi">
-          <div class="f-icon">📺</div>
-          <h3>Xuất màn hình HDMI riêng</h3>
-          <p>Laptop hiển thị webcam & công cụ điều khiển; màn hình HDMI chỉ hiển thị duy nhất khu vực slide và bảng vẽ.</p>
-        </article>
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">TÍNH NĂNG CỐT LÕI</span>
+          <h2>Giải pháp toàn diện cho mọi buổi thuyết trình</h2>
+          <p class="section-sub">Thiết kế tối ưu cho giảng đường, phòng họp doanh nghiệp và hội thảo trực tiếp.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="f-card">
+            <div class="f-icon-box"><i data-lucide="file-text" class="ico-md"></i></div>
+            <h3>Import trực tiếp tệp .PPTX</h3>
+            <p>Giải mã OOXML ngay trên trình duyệt, giữ nguyên bố cục, hình ảnh, bảng biểu, màu sắc chủ đề và ghi chú diễn giả kèm lưu lịch sử thuyết trình.</p>
+          </article>
+          <article class="f-card">
+            <div class="f-icon-box"><i data-lucide="layers" class="ico-md"></i></div>
+            <h3>8 Hiệu ứng chuyển cảnh 3D</h3>
+            <p>Hỗ trợ 3D Cube, Card Flip, Depth Parallax, Zoom Glow, Split Curtain, Vortex Spin, Cinematic Fade và Auto Mix tăng tốc phần cứng.</p>
+          </article>
+          <article class="f-card">
+            <div class="f-icon-box"><i data-lucide="scan-face" class="ico-md"></i></div>
+            <h3>Xác thực Face ID & Gắn kết tay</h3>
+            <p>Nhận diện đa khuôn mặt YuNet + SFace trên trình duyệt. Chủ tài khoản đạt từ 65% được khóa nhận diện và phân biệt chính xác tay với người đứng cạnh.</p>
+          </article>
+          <article class="f-card">
+            <div class="f-icon-box"><i data-lucide="pen-tool" class="ico-md"></i></div>
+            <h3>Bảng vẽ trắng tương tác (Board)</h3>
+            <p>Giơ 4 ngón mở bảng vẽ, dùng 1 ngón út viết thuật ngữ/vẽ minh họa, chọn màu & cỡ nét bằng Peace và xòe tay để xóa nét trực tiếp.</p>
+          </article>
+          <article class="f-card">
+            <div class="f-icon-box"><i data-lucide="layout-grid" class="ico-md"></i></div>
+            <h3>Slide Sorter 4 cột</h3>
+            <p>Nắm 2 tay mở lưới tổng quan 4 slide mỗi hàng, dùng ký hiệu Peace nhắm giữ 0.7s để chuyển thẳng tới bất kỳ slide nào.</p>
+          </article>
+          <article class="f-card">
+            <div class="f-icon-box"><i data-lucide="monitor" class="ico-md"></i></div>
+            <h3>Xuất màn hình HDMI riêng biệt</h3>
+            <p>Tách biệt hoàn toàn màn hình điều khiển trên laptop và màn hình máy chiếu HDMI chỉ hiển thị khu vực slide, laser và bảng vẽ.</p>
+          </article>
+        </div>
       </div>
     </section>
 
     <!-- GESTURES -->
-    <section class="section" id="gestures">
-      <div class="section-head">
-        <span class="kicker">ĐIỀU KHIỂN BẰNG CỬ CHỈ</span>
-        <h2>Trực quan, chính xác và tự nhiên</h2>
+    <section class="section section-alt" id="gestures">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">ĐIỀU KHIỂN BẰNG CỬ CHỈ</span>
+          <h2>Hệ thống cử chỉ trực quan & thích ứng khoảng cách</h2>
+          <p class="section-sub">Tự động ước lượng khoảng cách đến webcam để tinh chỉnh độ bám và độ nhạy ở cả tầm gần lẫn tầm xa.</p>
+        </div>
+        <div class="gesture-strip">
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="hand" class="ico-sm"></i></div>
+            <strong>3 ngón tay (0.35s)</strong>
+            <small>Xác nhận khóa tay</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="check-circle-2" class="ico-sm"></i></div>
+            <strong>Ký hiệu OK (0.3s)</strong>
+            <small>Chuyển slide tiếp</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="thumbs-up" class="ico-sm"></i></div>
+            <strong>LIKE nằm ngang</strong>
+            <small>Quay lại slide trước</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="pointer" class="ico-sm"></i></div>
+            <strong>Chỉ ngón trỏ</strong>
+            <small>Bút Laser AI</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="layout-grid" class="ico-sm"></i></div>
+            <strong>Nắm 2 tay (0.45s)</strong>
+            <small>Mở Slide Sorter</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="crosshair" class="ico-sm"></i></div>
+            <strong>Peace (giữ 0.7s)</strong>
+            <small>Chọn slide / màu bút</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="pen-tool" class="ico-sm"></i></div>
+            <strong>4 ngón / 1 ngón út</strong>
+            <small>Mở Board & Vẽ nét</small>
+          </div>
+          <div class="g-pill">
+            <div class="g-icon"><i data-lucide="eraser" class="ico-sm"></i></div>
+            <strong>Xòe tay (Board)</strong>
+            <small>Tẩy nét vẽ đã quét</small>
+          </div>
+        </div>
       </div>
-      <div class="gesture-strip">
-        <div class="g-pill"><span>🤟</span><strong>3 ngón (0.35s)</strong><small>Xác nhận tay</small></div>
-        <div class="g-pill"><span>👌</span><strong>OK / LIKE ngang</strong><small>Chuyển slide</small></div>
-        <div class="g-pill"><span>☝️</span><strong>Ngón trỏ</strong><small>Bút Laser AI</small></div>
-        <div class="g-pill"><span>✊</span><strong>Nắm tay</strong><small>Slide Sorter</small></div>
-        <div class="g-pill"><span>✌️</span><strong>Peace (0.7s)</strong><small>Chọn / Kéo vùng</small></div>
-        <div class="g-pill"><span>🖐️</span><strong>4 ngón (0.65s)</strong><small>Mở / Đóng Board</small></div>
-        <div class="g-pill"><span>🤙</span><strong>1 ngón út</strong><small>Vẽ trên Board</small></div>
+    </section>
+
+    <!-- HDMI ARCHITECTURE -->
+    <section class="section" id="hdmi">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">CHẾ ĐỘ HAI MÀN HÌNH</span>
+          <h2>Chuyên nghiệp trên mọi hệ thống máy chiếu HDMI</h2>
+        </div>
+        <div class="hdmi-grid">
+          <div class="hdmi-card">
+            <div class="hdmi-card-head">
+              <i data-lucide="laptop" class="ico-md"></i>
+              <h3>Màn hình Laptop (Người thuyết trình)</h3>
+            </div>
+            <ul class="check-list">
+              <li><i data-lucide="check" class="ico-xs"></i><span>Quan sát trực tiếp webcam, khung Face ID và đường gắn kết tay</span></li>
+              <li><i data-lucide="check" class="ico-xs"></i><span>Quản lý danh sách slide, ghi chú diễn giả và đồng hồ bấm giờ</span></li>
+              <li><i data-lucide="check" class="ico-xs"></i><span>Chuyển đổi hiệu ứng chuyển cảnh và chọn màu bút nhanh chóng</span></li>
+            </ul>
+          </div>
+          <div class="hdmi-card highlight">
+            <div class="hdmi-card-head">
+              <i data-lucide="projector" class="ico-md"></i>
+              <h3>Màn hình HDMI / Máy chiếu (Khán giả)</h3>
+            </div>
+            <ul class="check-list">
+              <li><i data-lucide="check" class="ico-xs"></i><span>Chỉ hiển thị duy nhất khu vực nội dung Slide sạch sẽ, toàn màn hình</span></li>
+              <li><i data-lucide="check" class="ico-xs"></i><span>Đồng bộ tức thì hiệu ứng 3D, tia laser, Slide Sorter và bảng vẽ trắng</span></li>
+              <li><i data-lucide="check" class="ico-xs"></i><span>Ẩn toàn bộ thanh công cụ và giao diện webcam khỏi tầm nhìn khán giả</span></li>
+            </ul>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <span>SmartSlide AI © 2026 — The system was developed directly by Nguyen Thanh Duoc.</span>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img class="brand-logo-img sm" src="assets/logo.png" alt="SmartSlide Logo">
+        <span>SmartSlide — Hệ thống điều khiển trình chiếu thông minh</span>
+      </div>
+      <div class="footer-copy">© 2026 SmartSlide. Mọi quyền được bảo lưu.</div>
+    </div>
   </footer>
 
   <!-- AUTH MODAL (LOGIN / REGISTER) -->
@@ -124,7 +286,7 @@
       <button class="modal-close" data-close="auth-modal" aria-label="Đóng">✕</button>
       <div class="modal-tabs">
         <button class="m-tab active" data-auth-tab="login">Đăng nhập</button>
-        <button class="m-tab" data-auth-tab="register">Đăng ký</button>
+        <button class="m-tab" data-auth-tab="register">Đăng ký bằng Email</button>
       </div>
 
       <div id="auth-error" class="form-alert error hidden"></div>
@@ -132,8 +294,8 @@
       <!-- LOGIN FORM -->
       <form id="form-login" class="auth-form">
         <div class="field">
-          <label for="login-email">Email đăng nhập</label>
-          <input type="text" id="login-email" required placeholder="ban@example.com" autocomplete="username">
+          <label for="login-email">Email hoặc Tài khoản quản trị (ADMIN)</label>
+          <input type="text" id="login-email" required placeholder="ban@example.com hoặc ADMIN" autocomplete="username">
         </div>
         <div class="field">
           <label for="login-password">Mật khẩu</label>
@@ -321,6 +483,9 @@
     </div>
   </div>
 
+  <script>
+    if (window.lucide) window.lucide.createIcons();
+  </script>
   <script type="module" src="src/home.js"></script>
 </body>
 </html>
