@@ -923,14 +923,22 @@ function runTrackingLoop() {
         } else if (ev.type === 'toggleSorter') {
           setSorterState(!sorterOpen);
         } else if (ev.type === 'next') {
-          if (sorterOpen) setSorterState(false);
-          const label =
-            ev.source === 'snap' ? 'Búng tay → Slide tiếp' :
-            'OK → Slide tiếp';
-          nextSlide({ burst: Boolean(ev.burst), toast: label });
+          if (sorterOpen) {
+            const ratio = engine.scrollSorter(0.65);
+            channel.postMessage({ type: 'sorter-scroll', ratio });
+            showToast('OK → Cuộn xuống Slide Sorter');
+          } else {
+            const label = ev.source === 'snap' ? 'Búng tay → Slide tiếp' : 'OK → Slide tiếp';
+            nextSlide({ burst: Boolean(ev.burst), toast: label });
+          }
         } else if (ev.type === 'prev') {
-          if (sorterOpen) setSorterState(false);
-          prevSlide({ toast: 'LIKE ngang → Slide trước' });
+          if (sorterOpen) {
+            const ratio = engine.scrollSorter(-0.65);
+            channel.postMessage({ type: 'sorter-scroll', ratio });
+            showToast('LIKE ngang → Cuộn lên Slide Sorter');
+          } else {
+            prevSlide({ toast: 'LIKE ngang → Slide trước' });
+          }
         }
       }
     } else {

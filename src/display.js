@@ -88,6 +88,9 @@ channel.onmessage = (ev) => {
     case 'sorter':
       engine.setSorter(Boolean(msg.open));
       break;
+    case 'sorter-scroll':
+      engine.setSorterScroll(msg.ratio || 0);
+      break;
     case 'board':
       engine.setBoard(Boolean(msg.open));
       break;

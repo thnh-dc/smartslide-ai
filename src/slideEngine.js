@@ -285,6 +285,27 @@ export class SlideEngine {
   }
 
   /**
+   * Scroll Slide Sorter grid vertically by `deltaFraction` of its visible height (+down / -up).
+   * Returns normalized scroll ratio (0..1) for syncing to HDMI display.
+   */
+  scrollSorter(deltaFraction = 0.65) {
+    if (!this.sorterOpen || !this.sorterGridEl) return 0;
+    const el = this.sorterGridEl;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (maxScroll <= 0) return 0;
+    const nextTop = Math.max(0, Math.min(maxScroll, el.scrollTop + el.clientHeight * deltaFraction));
+    el.scrollTo({ top: nextTop, behavior: 'smooth' });
+    return nextTop / maxScroll;
+  }
+
+  setSorterScroll(ratio = 0) {
+    if (!this.sorterOpen || !this.sorterGridEl) return;
+    const el = this.sorterGridEl;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    el.scrollTo({ top: maxScroll * Math.max(0, Math.min(1, ratio)), behavior: 'smooth' });
+  }
+
+  /**
    * Hit-test normalized stage coordinates (0..1) against Slide Sorter cards.
    * Returns hovered slide index or -1.
    */
