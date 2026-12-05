@@ -1,43 +1,44 @@
-# SmartSlide — Hệ Thống Trình Chiếu Slide Thông Minh Bằng Cử Chỉ Tay
+# SmartSlide
 
-Ứng dụng web chạy cục bộ cho phép **import trực tiếp file `.pptx`**, trình chiếu với **8 hiệu ứng chuyển cảnh 3D/điện ảnh**, điều khiển không chạm bằng **cử chỉ bàn tay (MediaPipe Hand Landmarker)** và hỗ trợ **chế độ xuất màn hình HDMI riêng biệt** (chỉ hiển thị khu vực slide trên máy chiếu).
+SmartSlide là ứng dụng web hỗ trợ trình chiếu slide điều khiển trực tiếp bằng cử chỉ bàn tay qua webcam, không cần chuột hay bút trình chiếu rời. Dự án được triển khai online trên Vercel tại **https://smartslide-ai-pi.vercel.app**.
 
-## Khởi chạy nhanh
+## Hệ thống làm được gì?
 
-Yêu cầu [Node.js](https://nodejs.org/) >= 18 và trình duyệt Chrome hoặc Edge.
+- **Import trực tiếp `.PPTX` và `.PDF`:** Kéo thả hoặc chọn file ngay trên trình duyệt. File `.PDF` được dựng độ nét cao để giữ nguyên 100% font chữ và bố cục gốc. Các bài đã mở được tự động lưu lại trong *Lịch sử thuyết trình* (IndexedDB) theo từng tài khoản.
+- **Điều khiển bằng cử chỉ tay (MediaPipe):**
+  - **3 ngón (trỏ – giữa – áp út, giữ 0.35s):** Xác nhận bàn tay điều khiển (áp dụng cho cả tay thứ 2 để tránh nhiễu).
+  - **Ký hiệu OK (0.3s):** Sang slide tiếp theo (hoặc cuộn xuống khi đang mở Slide Sorter).
+  - **LIKE nằm ngang (0.3s):** Quay lại slide trước (hoặc cuộn lên trong Slide Sorter).
+  - **Chỉ ngón trỏ:** Bật tia laser ảo theo đầu ngón tay.
+  - **Nắm 2 tay cùng lúc (0.45s):** Mở / đóng Slide Sorter (4 slide mỗi hàng).
+  - **Ký hiệu Peace (giữ 0.7s):** Chọn slide trong Slide Sorter hoặc chọn màu/cỡ bút trong Bảng vẽ.
+  - **4 ngón gập ngón cái (giữ yên 0.65s):** Mở / đóng Bảng vẽ trắng (Board).
+  - **1 ngón út (trong Board):** Vẽ minh họa, viết thuật ngữ trực tiếp.
+  - **Xòe 5 ngón (trong Board):** Cục tẩy ở đầu 4 ngón tay, quét trúng nét nào xóa nét đó.
+- **Xác thực gương mặt (Facial Authentication):** Người dùng có thể đăng ký 3–5 ảnh gương mặt trong mục *Quản lý thông tin cá nhân*. Khi thuyết trình, nếu webcam xác thực đúng chủ tài khoản (>= 65%), hệ thống sẽ khóa nhận diện gương mặt đó, tự phân biệt tay chủ tài khoản với người đứng cạnh và cho phép điều khiển tay chính ngay mà không cần giơ 3 ngón.
+- **Hỗ trợ 2 màn hình HDMI:** Bấm *Xuất HDMI* để mở riêng cửa sổ chỉ hiển thị slide/bảng vẽ/laser đưa sang máy chiếu, còn màn hình laptop giữ lại webcam và bảng điều khiển.
+- **Tài khoản & Quản trị:** Đăng ký bằng email, đăng nhập, quản lý hồ sơ, cùng trang quản trị riêng dành cho Admin (thống kê, quản lý tài khoản, cài đặt hệ thống, xuất CSV và nhật ký hoạt động).
+
+## Công nghệ sử dụng
+
+- **Frontend:** HTML, CSS, JavaScript (ES Modules), JSZip (đọc `.pptx`), PDF.js (đọc `.pdf`), Lucide Icons.
+- **Nhận diện trên trình duyệt:** `@mediapipe/tasks-vision` (Hand Landmarker 21 điểm) và `onnxruntime-web` chạy mô hình YuNet + SFace (`.onnx`) hoàn toàn cục bộ, không gửi video webcam lên server.
+- **Backend & Lưu trữ:** Vercel Serverless Functions (`api/index.js`), Upstash Redis (lưu tài khoản, cấu hình, rate limit đăng nhập và nhật ký), IndexedDB (lưu lịch sử file thuyết trình trên máy người dùng).
+
+## Chạy thử trên máy (Local)
+
+Yêu cầu Node.js >= 18.
 
 ```bash
 npm install
+npm run build
 npm start
 ```
 
-Mở trình duyệt tại: **http://localhost:5173**
+Sau đó mở trình duyệt tại `http://localhost:5173`.
 
-## Bố cục giao diện
+## Deploy trên Vercel
 
-- **Góc trên trái:** Webcam nhận diện bàn tay trực tiếp kèm khung xương 21 điểm và trạng thái cử chỉ.
-- **Góc dưới trái:** Import file `.pptx` (hoặc kéo thả), danh sách slide thu nhỏ, cài đặt độ nhạy cử chỉ & ghi chú diễn giả.
-- **Góc trên phải (Khu vực chính / HDMI):** Hiển thị slide và hiệu ứng trình chiếu. Khi bấm **📺 Xuất HDMI** hoặc **⛶ Toàn màn**, chỉ khu vực này được hiển thị trên máy chiếu.
-- **Góc dưới phải:** Thanh điều khiển chuyển slide, chọn hiệu ứng chuyển tiếp, bút laser, zoom, màn hình tạm nghỉ và đồng hồ bấm giờ.
-
-## Cử chỉ bàn tay
-
-| Cử chỉ | Tác dụng |
-|---|---|
-| 👋← **Vẫy sang trái (xòe tay)** | Chuyển sang slide tiếp theo |
-| 👋→ **Vẫy sang phải (xòe tay)** | Quay lại slide trước |
-| 🫰 **Búng tay** | Chuyển slide tiếp theo + hiệu ứng sáng |
-| ✌️ **Ký hiệu Peace (giữ 0.35s)** | Chuyển sang slide tiếp theo (cử chỉ tĩnh) |
-| ☝️ **Chỉ ngón trỏ** | Bật con trỏ Laser AI di chuyển theo đầu ngón tay |
-| 🙌 **Mở / khép 2 tay** | Phóng to / Thu nhỏ slide |
-| ✊ **Nắm chặt tay (giữ 0.85s)** | Tắt / Bật màn hình đen tạm nghỉ |
-
-## Phím tắt
-
-- `←` / `→` / `Space`: Chuyển slide trước / sau
-- `F`: Toàn màn hình chỉ khu vực Slide
-- `H`: Mở cửa sổ trình chiếu HDMI riêng biệt (đồng bộ thời gian thực)
-- `C`: Bật / Tắt Camera
-- `L`: Bật / Tắt bút Laser bằng chuột
-- `B`: Bật / Tắt màn hình đen tạm nghỉ
-- `+` / `-` / `0`: Phóng to / Thu nhỏ / Đặt lại 100%
+1. Đẩy source lên GitHub và import vào Vercel (tự đọc cấu hình từ `vercel.json`).
+2. Trong tab **Storage** của Vercel, tạo và kết nối **Upstash Redis** (gói miễn phí).
+3. Trong **Settings → Environment Variables**, thêm biến `SESSION_SECRET` (chuỗi ngẫu nhiên bất kỳ) rồi Redeploy.
