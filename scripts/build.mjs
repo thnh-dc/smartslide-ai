@@ -53,4 +53,10 @@ for (const f of ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs', 'o
   try { await cp(join(ortDist, f), join(OUT, 'vendor', 'ort', f)); } catch { /* optional variant */ }
 }
 
+// Copy PDF.js (for 100% pixel-perfect PDF slide import)
+await mkdir(join(OUT, 'vendor', 'pdfjs'), { recursive: true });
+const pdfDist = join(ROOT, 'node_modules', 'pdfjs-dist', 'build');
+await cp(join(pdfDist, 'pdf.min.mjs'), join(OUT, 'vendor', 'pdfjs', 'pdf.min.mjs'));
+await cp(join(pdfDist, 'pdf.worker.min.mjs'), join(OUT, 'vendor', 'pdfjs', 'pdf.worker.min.mjs'));
+
 console.log('SmartSlide build complete -> public/');

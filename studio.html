@@ -12,9 +12,8 @@
 <body>
   <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
     <div class="drop-box">
-      <div class="drop-icon">📂</div>
-      <h2>Thả file .PPTX vào đây để trình chiếu</h2>
-      <p>Xử lý 100% cục bộ trên trình duyệt — hỗ trợ văn bản, hình ảnh, bảng & ghi chú</p>
+      <h2>Thả file .PPTX hoặc .PDF vào đây để trình chiếu</h2>
+      <p>Xử lý 100% cục bộ trên trình duyệt — giữ nguyên bố cục và đồng bộ HDMI</p>
     </div>
   </div>
 
@@ -73,8 +72,8 @@
       <!-- BOTTOM-LEFT: Tools (Import PPTX, Slides, Gestures, Notes) -->
       <section class="panel left-tools-panel" aria-label="Công cụ trình chiếu">
         <div class="import-bar">
-          <input type="file" id="pptx-input" accept=".pptx" hidden>
-          <button id="btn-import" class="btn btn-accent btn-block">Import file .PPTX</button>
+          <input type="file" id="pptx-input" accept=".pptx,.pdf" hidden>
+          <button id="btn-import" class="btn btn-accent btn-block">Import .PPTX / .PDF</button>
           <button id="btn-demo" class="btn btn-ghost btn-sm" title="Tải lại bộ slide mẫu">Mẫu</button>
         </div>
 

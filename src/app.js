@@ -6,6 +6,7 @@ import { HandCamera } from './hands.js';
 import { SlideGestureController } from './logic/slideGestures.js';
 import { drawHandSkeleton } from './webcamOverlay.js';
 import { parsePptxFile } from './pptxParser.js';
+import { parsePdfFile } from './pdfParser.js';
 import { createDemoDeck } from './demoDeck.js';
 import { SlideEngine, TRANSITIONS } from './slideEngine.js';
 import { saveDeckToHistory, listDeckHistory, deleteDeckHistory } from './deckHistory.js';
@@ -342,24 +343,29 @@ function setLaserState(active, x = 0.5, y = 0.5) {
   channel.postMessage({ type: 'laser', active, x, y });
 }
 
-// --- PPTX Import (Button + Drag & Drop) ---
+// --- PPTX / PDF Import (Button + Drag & Drop) ---
 async function handlePptxFile(file) {
   if (!file) return;
-  if (!file.name.toLowerCase().endsWith('.pptx')) {
-    showToast('⚠️ Vui lòng chọn file định dạng .pptx');
+  const lower = file.name.toLowerCase();
+  const isPptx = lower.endsWith('.pptx');
+  const isPdf = lower.endsWith('.pdf');
+  if (!isPptx && !isPdf) {
+    showToast('Vui lòng chọn file định dạng .pptx hoặc .pdf');
     return;
   }
   try {
-    showToast(`⏳ Đang đọc "${file.name}"...`);
-    const parsed = await parsePptxFile(file, file.name);
+    showToast(`Đang đọc "${file.name}"...`);
+    const parsed = isPdf
+      ? await parsePdfFile(file, file.name, (pg, total) => showToast(`Đang xử lý PDF: trang ${pg} / ${total}...`))
+      : await parsePptxFile(file, file.name);
     loadDeck(parsed);
     if (currentUser?.id) {
       saveDeckToHistory(currentUser.id, parsed).catch((e) => console.warn('History save failed:', e));
     }
-    showToast(`✅ Đã tải ${parsed.slides.length} slides từ "${file.name}"`);
+    showToast(`Đã tải ${parsed.slides.length} slides từ "${file.name}"`);
   } catch (err) {
     console.error(err);
-    showToast(`❌ Lỗi đọc PPTX: ${err.message || err}`);
+    showToast(`Lỗi đọc file: ${err.message || err}`);
   }
 }
 
