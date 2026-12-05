@@ -213,14 +213,15 @@ formRegister.addEventListener('submit', async (e) => {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Đăng ký thất bại.');
-    currentUser = data.user;
-    hideModal(authModal);
     formRegister.reset();
-    renderAuthState();
-    if (location.search) history.replaceState(null, '', '/');
+    switchAuthTab('login');
+    if ($('login-email')) $('login-email').value = email;
+    if ($('login-password')) $('login-password').value = '';
+    authError.textContent = 'Đăng ký tài khoản thành công! Vui lòng đăng nhập bằng tài khoản vừa tạo.';
+    authError.className = 'form-alert success';
   } catch (err) {
     authError.textContent = err.message;
-    authError.classList.remove('hidden');
+    authError.className = 'form-alert error';
   }
 });
 
