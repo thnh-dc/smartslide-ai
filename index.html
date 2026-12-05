@@ -327,10 +327,17 @@
             <span>Đẹp</span>
             <span class="active">Siu đẹp zai</span>
           </div>
-          <div class="fun-captcha-note" id="fun-captcha-note">Đã xác nhận: Siu đẹp zai</div>
+          <div class="fun-captcha-footer" id="fun-captcha-footer">
+            <div class="fun-captcha-note" id="fun-captcha-note">Mức độ: Siu đẹp zai</div>
+            <button type="button" id="btn-captcha-verify" class="btn btn-sm btn-primary">Xác nhận</button>
+          </div>
+          <div class="fun-captcha-done hidden" id="fun-captcha-done">
+            <i data-lucide="check-circle-2" class="ico-md"></i>
+            <span>Xác nhận thành công</span>
+          </div>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-full">Đăng nhập</button>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-full" disabled>Đăng nhập</button>
       </form>
 
       <!-- REGISTER FORM -->
@@ -489,7 +496,7 @@
       <i data-lucide="file-question" class="fab-ico"></i>
       <span class="fab-tooltip">Hướng dẫn sử dụng</span>
     </button>
-    <a href="https://zalo.me/0988225945" target="_blank" rel="noopener noreferrer" class="fab-btn fab-zalo" title="Liên hệ hỗ trợ Zalo: 0988 225 945" aria-label="Liên hệ hỗ trợ Zalo">
+    <a href="https://zalo.me/0988225945" target="_blank" rel="noopener noreferrer" class="fab-btn fab-zalo" title="Liên hệ hỗ trợ" aria-label="Liên hệ hỗ trợ">
       <svg class="fab-zalo-svg" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="currentColor" d="M24 4C12.95 4 4 12.22 4 22.36c0 5.65 2.78 10.7 7.16 14.08-.23 2.55-1.15 4.98-2.38 6.55-.26.33-.04.82.38.84 3.43.16 6.89-.86 9.54-2.33 1.7.4 3.48.62 5.3.62 11.05 0 20-8.22 20-18.36C44 12.22 35.05 4 24 4z"/>
         <text x="24" y="27.5" text-anchor="middle" fill="#0068FF" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="13.5" letter-spacing="-0.4">Zalo</text>

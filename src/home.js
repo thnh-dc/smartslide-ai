@@ -29,6 +29,22 @@ const profTitleEmail = $('prof-title-email');
 
 let currentUser = null;
 let selectedAvatarColor = '#3b82f6';
+let captchaVerified = false;
+
+function resetFunCaptcha() {
+  captchaVerified = false;
+  $('fun-captcha')?.classList.remove('verified');
+  $('fun-captcha-done')?.classList.add('hidden');
+  if ($('btn-login-submit')) $('btn-login-submit').disabled = true;
+}
+
+$('btn-captcha-verify')?.addEventListener('click', () => {
+  captchaVerified = true;
+  $('fun-captcha')?.classList.add('verified');
+  $('fun-captcha-done')?.classList.remove('hidden');
+  if ($('btn-login-submit')) $('btn-login-submit').disabled = false;
+  if (window.lucide) window.lucide.createIcons();
+});
 
 function initials(name) {
   const parts = String(name || 'U').trim().split(/\s+/);
@@ -50,6 +66,7 @@ function switchAuthTab(tab) {
   document.querySelectorAll('.m-tab').forEach((b) => b.classList.toggle('active', b.dataset.authTab === tab));
   formLogin.classList.toggle('hidden', tab !== 'login');
   formRegister.classList.toggle('hidden', tab !== 'register');
+  if (tab === 'login') resetFunCaptcha();
 }
 
 function renderAuthState() {
@@ -169,6 +186,11 @@ document.querySelectorAll('#prof-colors .c-dot').forEach((dot) => {
 // Login submit
 formLogin.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!captchaVerified) {
+    authError.textContent = 'Vui lòng bấm "Xác nhận" ở mục xác thực không phải Robot trước khi đăng nhập.';
+    authError.className = 'form-alert error';
+    return;
+  }
   authError.classList.add('hidden');
   const email = $('login-email').value.trim();
   const password = $('login-password').value;
