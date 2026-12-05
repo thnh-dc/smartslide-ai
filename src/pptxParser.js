@@ -511,11 +511,31 @@ function renderNodeList(nodes, ctx, groupTransform, outEls, meta) {
       if (box.flipH) transforms.push('scaleX(-1)');
       if (box.flipV) transforms.push('scaleY(-1)');
       const trCss = transforms.length ? `transform:${transforms.join(' ')};` : '';
-      const prstGeom = firstChild(spPr, 'prstGeom')?.getAttribute('prst');
-      const radius = prstGeom === 'ellipse' ? 'border-radius:50%;' : prstGeom === 'roundRect' ? 'border-radius:14px;' : '';
-      outEls.push(
-        `<img class="pptx-el pptx-pic" src="${dataUrl}" alt="" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${box.h.toFixed(1)}px;${trCss}${radius}">`
-      );
+      const prstGeomNode = firstChild(spPr, 'prstGeom');
+      const prstGeom = prstGeomNode?.getAttribute('prst');
+      const radius = prstGeom === 'ellipse' ? 'border-radius:50%;' : prstGeom === 'roundRect' ? `border-radius:${computeRoundRadius(prstGeomNode, box)}px;` : '';
+
+      // Honor OOXML image cropping (<a:srcRect l t r b>) if present
+      const srcRect = firstChild(blipFill, 'srcRect');
+      const cl = parseInt(srcRect?.getAttribute('l') || '0', 10) / 100000;
+      const cr = parseInt(srcRect?.getAttribute('r') || '0', 10) / 100000;
+      const ct = parseInt(srcRect?.getAttribute('t') || '0', 10) / 100000;
+      const cb = parseInt(srcRect?.getAttribute('b') || '0', 10) / 100000;
+      const hasCrop = cl > 0.001 || cr > 0.001 || ct > 0.001 || cb > 0.001;
+
+      if (hasCrop && (1 - cl - cr) > 0.05 && (1 - ct - cb) > 0.05) {
+        const imgW = (100 / (1 - cl - cr)).toFixed(2);
+        const imgH = (100 / (1 - ct - cb)).toFixed(2);
+        const imgL = (-cl * 100 / (1 - cl - cr)).toFixed(2);
+        const imgT = (-ct * 100 / (1 - ct - cb)).toFixed(2);
+        outEls.push(
+          `<div class="pptx-el" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${box.h.toFixed(1)}px;overflow:hidden;${trCss}${radius}"><img src="${dataUrl}" alt="" style="position:absolute;left:${imgL}%;top:${imgT}%;width:${imgW}%;height:${imgH}%;display:block"></div>`
+        );
+      } else {
+        outEls.push(
+          `<img class="pptx-el pptx-pic" src="${dataUrl}" alt="" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${box.h.toFixed(1)}px;${trCss}${radius}">`
+        );
+      }
       continue;
     }
 
@@ -549,8 +569,13 @@ function renderNodeList(nodes, ctx, groupTransform, outEls, meta) {
       const phType = ph?.getAttribute('type') || '';
 
       const spPr = firstChild(el, 'spPr');
+      const styleNode = firstChild(el, 'style');
       let xf = getTransform(spPr);
-      // Fallback placeholder layout if slide omits xfrm (common in title/body placeholders)
+      // Inherit exact placeholder transform from slideLayout if omitted on slide
+      if (!xf && phType && ctx.layoutPlaceholders) {
+        const phIdx = ph?.getAttribute('idx') || '';
+        xf = ctx.layoutPlaceholders.get(`${phType}:${phIdx}`) || ctx.layoutPlaceholders.get(phType) || null;
+      }
       if (!xf && phType) {
         if (phType === 'ctrTitle') xf = { x: ctx.slideW * 0.08, y: ctx.slideH * 0.25, w: ctx.slideW * 0.84, h: ctx.slideH * 0.28, rot: 0 };
         else if (phType === 'subTitle') xf = { x: ctx.slideW * 0.12, y: ctx.slideH * 0.56, w: ctx.slideW * 0.76, h: ctx.slideH * 0.22, rot: 0 };
@@ -560,20 +585,36 @@ function renderNodeList(nodes, ctx, groupTransform, outEls, meta) {
       const box = mapBox(xf);
       if (!box) continue;
 
-      const fill = parseFill(spPr, ctx.theme, ctx.rels, ctx.mediaMap, ctx.slidePath);
+      let fill = parseFill(spPr, ctx.theme, ctx.rels, ctx.mediaMap, ctx.slidePath);
+      // Fallback to <p:style><a:fillRef> when spPr doesn't specify a fill (very common for PowerPoint cards/shapes!)
+      if (!fill && styleNode) {
+        const fillRef = firstChild(styleNode, 'fillRef');
+        const idx = parseInt(fillRef?.getAttribute('idx') || '0', 10);
+        if (fillRef && idx > 0) {
+          const refCol = resolveColorNode(fillRef, ctx.theme);
+          if (refCol) fill = { type: 'solid', css: refCol };
+        }
+      }
+
       const ln = firstChild(spPr, 'ln');
       let borderCss = '';
       if (ln && !firstChild(ln, 'noFill')) {
         const lnColor = resolveColorNode(firstChild(ln, 'solidFill'), ctx.theme);
         const lnW = ln.getAttribute('w') ? Math.max(1, parseInt(ln.getAttribute('w'), 10) * ctx.emuToPx) : 1;
         if (lnColor) borderCss = `border:${lnW.toFixed(1)}px solid ${lnColor};`;
+      } else if (!ln && styleNode) {
+        const lnRef = firstChild(styleNode, 'lnRef');
+        const idx = parseInt(lnRef?.getAttribute('idx') || '0', 10);
+        if (lnRef && idx > 0) {
+          const refCol = resolveColorNode(lnRef, ctx.theme);
+          if (refCol) borderCss = `border:1px solid ${refCol};`;
+        }
       }
 
-      const prstGeom = firstChild(spPr, 'prstGeom')?.getAttribute('prst') || 'rect';
-      let shapeCss = '';
-      if (prstGeom === 'ellipse') shapeCss = 'border-radius:50%;';
-      else if (prstGeom === 'roundRect' || prstGeom === 'round2SameRect') shapeCss = 'border-radius:14px;';
-      else if (prstGeom === 'line' || tag === 'cxnSp') {
+      const prstGeomNode = firstChild(spPr, 'prstGeom');
+      const prstGeom = prstGeomNode?.getAttribute('prst') || 'rect';
+      let shapeCss = shapeClipCss(prstGeom, prstGeomNode, box);
+      if (prstGeom === 'line' || tag === 'cxnSp') {
         const lnColor = resolveColorNode(firstChild(ln, 'solidFill'), ctx.theme) || 'rgba(148,163,184,0.6)';
         const lnW = ln?.getAttribute('w') ? Math.max(1, parseInt(ln.getAttribute('w'), 10) * ctx.emuToPx) : 1.5;
         if (box.w < box.h) {
@@ -584,12 +625,25 @@ function renderNodeList(nodes, ctx, groupTransform, outEls, meta) {
         borderCss = '';
       }
 
+      // Subtle drop shadow if outerShdw is present
+      const effLst = firstChild(spPr, 'effectLst');
+      const shdwCss = firstChild(effLst, 'outerShdw') ? 'box-shadow:0 6px 18px rgba(0,0,0,0.18);' : '';
+
       let bgCss = '';
       if (fill?.type === 'solid' || fill?.type === 'gradient') bgCss = `background:${fill.css};`;
       else if (fill?.type === 'image') bgCss = `background:url("${fill.url}") center/cover no-repeat;`;
 
+      // Determine shape-specific default text color (from style/fontRef or dark fill contrast)
+      let shapeTextColor = ctx.defaultTextColor;
+      if (styleNode) {
+        const fontRef = firstChild(styleNode, 'fontRef');
+        const fCol = resolveColorNode(fontRef, ctx.theme);
+        if (fCol) shapeTextColor = fCol;
+      }
+      if (fill?.type === 'solid' && isDarkCssColor(fill.css)) shapeTextColor = '#ffffff';
+
       const txBody = firstChild(el, 'txBody');
-      const { html: txHtml, plain } = parseTextBody(txBody, ctx, phType, ctx.defaultTextColor);
+      const { html: txHtml, plain } = parseTextBody(txBody, ctx, phType, shapeTextColor);
 
       if (!meta.title && plain.trim() && (phType === 'title' || phType === 'ctrTitle' || plain.trim().length > 2)) {
         meta.title = plain.trim().split('\n')[0].slice(0, 72);
@@ -604,9 +658,36 @@ function renderNodeList(nodes, ctx, groupTransform, outEls, meta) {
       if (!bgCss && !borderCss && !shapeCss && !plain.trim()) continue;
 
       outEls.push(
-        `<div class="pptx-el pptx-sp" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${Math.max(2, box.h).toFixed(1)}px;${bgCss}${borderCss}${shapeCss}${trCss}">${txHtml}</div>`
+        `<div class="pptx-el pptx-sp" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${Math.max(2, box.h).toFixed(1)}px;${bgCss}${borderCss}${shapeCss}${shdwCss}${trCss}">${txHtml}</div>`
       );
     }
+  }
+}
+
+function computeRoundRadius(prstGeomNode, box) {
+  const avLst = firstChild(prstGeomNode, 'avLst');
+  const gd = avLst ? localChildren(avLst, 'gd').find((g) => g.getAttribute('name') === 'adj') : null;
+  const fmla = gd?.getAttribute('fmla') || '';
+  const m = fmla.match(/val\s+(\d+)/);
+  const adj = m ? parseInt(m[1], 10) / 100000 : 0.16667;
+  return Math.max(0, Math.min(box.w, box.h) * Math.min(0.5, adj)).toFixed(1);
+}
+
+function shapeClipCss(prstGeom, prstGeomNode, box) {
+  switch (prstGeom) {
+    case 'ellipse': return 'border-radius:50%;';
+    case 'roundRect':
+    case 'round2SameRect':
+    case 'snip2SameRect':
+      return `border-radius:${computeRoundRadius(prstGeomNode, box)}px;`;
+    case 'triangle': return 'clip-path:polygon(50% 0%, 0% 100%, 100% 100%);';
+    case 'rtTriangle': return 'clip-path:polygon(0% 0%, 0% 100%, 100% 100%);';
+    case 'diamond': return 'clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);';
+    case 'rightArrow': return 'clip-path:polygon(0% 25%, 65% 25%, 65% 0%, 100% 50%, 65% 100%, 65% 75%, 0% 75%);';
+    case 'leftArrow': return 'clip-path:polygon(35% 0%, 35% 25%, 100% 25%, 100% 75%, 35% 75%, 35% 100%, 0% 50%);';
+    case 'chevron': return 'clip-path:polygon(0% 0%, 75% 0%, 100% 50%, 75% 100%, 0% 100%, 25% 50%);';
+    case 'hexagon': return 'clip-path:polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);';
+    default: return '';
   }
 }
 
@@ -701,14 +782,31 @@ export async function parsePptxFile(fileOrBuffer, fileName = 'Presentation.pptx'
     };
 
     let bgFill = extractBg(slideDoc, rels, slidePath);
-    if (!bgFill) {
-      const layoutRel = Object.values(rels).find((r) => r.type.includes('slideLayout'));
-      if (layoutRel) {
-        const layoutPath = resolveZipPath(slidePath, layoutRel.target);
-        const layoutFile = zip.file(layoutPath);
-        if (layoutFile) {
-          const layoutDoc = parseXml(await layoutFile.async('text'));
-          const layoutRels = await readRels(zip, layoutPath);
+    const layoutPlaceholders = new Map();
+    const layoutRel = Object.values(rels).find((r) => r.type.includes('slideLayout'));
+    if (layoutRel) {
+      const layoutPath = resolveZipPath(slidePath, layoutRel.target);
+      const layoutFile = zip.file(layoutPath);
+      if (layoutFile) {
+        const layoutDoc = parseXml(await layoutFile.async('text'));
+        const layoutRels = await readRels(zip, layoutPath);
+        // Extract exact placeholder bounding boxes from slideLayout
+        const layoutTree = findDescendant(layoutDoc, 'spTree');
+        if (layoutTree) {
+          for (const sp of localChildren(layoutTree, 'sp')) {
+            const ph = firstChild(firstChild(firstChild(sp, 'nvSpPr'), 'nvPr'), 'ph');
+            const xf = getTransform(firstChild(sp, 'spPr'));
+            if (ph && xf) {
+              const t = ph.getAttribute('type') || '';
+              const idx = ph.getAttribute('idx') || '';
+              if (t) {
+                layoutPlaceholders.set(`${t}:${idx}`, xf);
+                if (!layoutPlaceholders.has(t)) layoutPlaceholders.set(t, xf);
+              }
+            }
+          }
+        }
+        if (!bgFill) {
           bgFill = extractBg(layoutDoc, layoutRels, layoutPath);
           if (!bgFill) {
             const masterRel = Object.values(layoutRels).find((r) => r.type.includes('slideMaster'));
@@ -736,7 +834,7 @@ export async function parsePptxFile(fileOrBuffer, fileName = 'Presentation.pptx'
     const spTree = findDescendant(slideDoc, 'spTree');
     const outEls = [];
     const meta = { title: '' };
-    const ctx = { slideW, slideH, emuToPx, ptToPx, theme, rels, mediaMap, slidePath, defaultTextColor };
+    const ctx = { slideW, slideH, emuToPx, ptToPx, theme, rels, mediaMap, slidePath, defaultTextColor, layoutPlaceholders };
 
     if (spTree) {
       renderNodeList(localChildren(spTree), ctx, null, outEls, meta);
