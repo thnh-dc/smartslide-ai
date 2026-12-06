@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartSlide — Quản Lý Thông Tin Cá Nhân</title>
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="stylesheet" href="home.css">
+  <style>
+    .profile-page-main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    .profile-hero-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    .profile-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .profile-hero-left h1 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+    .profile-page-tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .pp-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .pp-tab:hover { color: #fff; }
+    .pp-tab.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+    .pp-pane { display: none; }
+    .pp-pane.active { display: block; }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .pp-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .pp-card h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: #f8fafc;
+    }
+    .pp-side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Evaluation History List */
+    .eval-list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .eval-list-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .eval-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.12s;
+    }
+    .eval-list-item:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(15, 23, 42, 0.9);
+      transform: translateY(-1px);
+    }
+    .eval-item-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .eval-score-pill {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1.5px solid currentColor;
+    }
+    .eval-score-pill small {
+      font-size: 9.5px;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+    .eval-item-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 440px;
+    }
+    .eval-item-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .eval-mini-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+    .eval-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .eval-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .eval-empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      background: var(--panel);
+      border: 1px dashed var(--border-strong);
+      border-radius: 16px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* Evaluation Report Detail Styles (shared) */
+    .modal-eval { max-width: 860px; }
+    .eval-report-root { display: flex; flex-direction: column; gap: 14px; }
+    .eval-top-grid { display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 14px; }
+    .eval-score-card, .eval-radar-card, .eval-section-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .eval-score-card { display: flex; align-items: center; gap: 18px; }
+    .eval-gauge-svg { flex-shrink: 0; }
+    .eval-score-meta { flex: 1; min-width: 0; }
+    .eval-deck-name { font-size: 16px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; word-break: break-word; }
+    .eval-deck-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .eval-kpi-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .eval-kpi { background: rgba(2, 6, 23, 0.55); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+    .eval-kpi-label { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; }
+    .eval-kpi strong { font-size: 13.5px; color: #e2e8f0; }
+    .eval-card-title { font-size: 13px; font-weight: 700; color: #38bdf8; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .eval-crit-list { display: flex; flex-direction: column; gap: 12px; }
+    .eval-crit-head { display: flex; justify-content: space-between; font-size: 13px; color: #e2e8f0; margin-bottom: 5px; }
+    .eval-crit-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
+    .eval-crit-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .eval-crit-sub { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .eval-bar-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .eval-legend-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+    .eval-legend-row i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .eval-feedback-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .eval-fb-card { border-radius: 12px; padding: 14px 16px; border: 1px solid var(--border); }
+    .eval-fb-card.good { background: rgba(16, 185, 129, 0.10); border-color: rgba(16, 185, 129, 0.32); }
+    .eval-fb-card.warn { background: rgba(245, 158, 11, 0.10); border-color: rgba(245, 158, 11, 0.32); }
+    .eval-fb-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    .eval-fb-card.good .eval-fb-title { color: #6ee7b7; }
+    .eval-fb-card.warn .eval-fb-title { color: #fcd34d; }
+    .eval-fb-card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #e2e8f0; line-height: 1.5; }
+    .eval-empty-chart { text-align: center; padding: 20px; color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 860px) {
+      .profile-grid, .eval-top-grid, .eval-feedback-grid { grid-template-columns: 1fr; }
+      .eval-score-card { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">
+      <img class="brand-logo-img" src="assets/logo.png" alt="SmartSlide Logo">
+      <span>SmartSlide</span>
+    </a>
+    <div class="nav-auth">
+      <a href="index.html" class="btn btn-ghost">Trang chủ</a>
+      <a href="studio.html" id="nav-studio-link" class="btn btn-primary">Vào trình chiếu</a>
+      <button type="button" id="btn-page-logout" class="btn btn-ghost">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="profile-page-main">
+    <section class="profile-hero-bar">
+      <div class="profile-hero-left">
+        <div class="avatar avatar-lg" id="prof-avatar-preview">U</div>
+        <div>
+          <h1 id="prof-title-name">Đang tải thông tin...</h1>
+          <p id="prof-title-email" class="muted">—</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="studio.html" id="hero-studio-btn" class="btn btn-accent">Mở phòng trình chiếu</a>
+      </div>
+    </section>
+
+    <div id="profile-msg" class="form-alert hidden"></div>
+
+    <div class="profile-page-tabs" role="tablist">
+      <button type="button" class="pp-tab active" data-pane="info">Thông tin cá nhân &amp; Bảo mật</button>
+      <button type="button" class="pp-tab" data-pane="evaluations">Lịch sử đánh giá thuyết trình (<span id="eval-count-badge">0</span>)</button>
+    </div>
+
+    <!-- PANE 1: ACCOUNT INFO & BIOMETRICS -->
+    <section class="pp-pane active" id="pane-info">
+      <div class="profile-grid">
+        <div class="pp-card">
+          <h2>Hồ sơ tài khoản</h2>
+          <form id="form-profile" class="auth-form">
+            <div class="field-row">
+              <div class="field">
+                <label for="prof-name">Họ và tên</label>
+                <input type="text" id="prof-name" required minlength="2">
+              </div>
+              <div class="field">
+                <label for="prof-role">Vai trò / Chức danh</label>
+                <input type="text" id="prof-role" placeholder="VD: Giảng viên, Sinh viên, Diễn giả...">
+              </div>
+            </div>
+            <div class="field">
+              <label for="prof-org">Đơn vị / Tổ chức</label>
+              <input type="text" id="prof-org" placeholder="Tên trường học hoặc công ty...">
+            </div>
+            <div class="field">
+              <label for="prof-bio">Giới thiệu ngắn</label>
+              <textarea id="prof-bio" rows="3" placeholder="Ghi chú cá nhân..."></textarea>
+            </div>
+            <div class="field">
+              <label>Màu ảnh đại diện</label>
+              <div class="color-picker" id="prof-colors">
+                <button type="button" class="c-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
+                <button type="button" class="c-dot" data-color="#10b981" style="background:#10b981"></button>
+                <button type="button" class="c-dot" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+                <button type="button" class="c-dot" data-color="#ec4899" style="background:#ec4899"></button>
+                <button type="button" class="c-dot" data-color="#f59e0b" style="background:#f59e0b"></button>
+                <button type="button" class="c-dot" data-color="#06b6d4" style="background:#06b6d4"></button>
+              </div>
+            </div>
+
+            <details class="pw-section">
+              <summary>Đổi mật khẩu (tùy chọn)</summary>
+              <div class="field-row" style="margin-top:10px">
+                <div class="field">
+                  <label for="prof-cur-pw">Mật khẩu hiện tại</label>
+                  <input type="password" id="prof-cur-pw" autocomplete="current-password">
+                </div>
+                <div class="field">
+                  <label for="prof-new-pw">Mật khẩu mới (&gt;= 6 ký tự)</label>
+                  <input type="password" id="prof-new-pw" minlength="6" autocomplete="new-password">
+                </div>
+              </div>
+            </details>
+
+            <div class="profile-actions">
+              <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="pp-side-stack">
+          <div class="pp-card" id="home-face-box">
+            <div class="face-enroll-head" style="margin-bottom:8px">
+              <strong style="font-size:15px">Dữ liệu gương mặt (Facial Authentication)</strong>
+              <span id="home-face-status" class="face-status-tag">Chưa đăng ký</span>
+            </div>
+            <p class="face-enroll-desc" style="margin-bottom:10px">Chủ tài khoản đã đăng ký gương mặt (xác thực &gt;= 65% trên webcam) được quyền điều khiển slide ngay mà không cần giơ 3 ngón tay.</p>
+            <div class="field hidden" id="home-face-pw-wrap" style="margin-bottom:10px">
+              <label for="home-face-pw">Mật khẩu tài khoản (bắt buộc khi xóa)</label>
+              <input type="password" id="home-face-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+            </div>
+            <div class="face-enroll-actions">
+              <button type="button" id="btn-home-face-enroll" class="btn btn-primary btn-sm">Đăng ký gương mặt</button>
+              <button type="button" id="btn-home-face-delete" class="btn btn-ghost btn-sm hidden">Xóa dữ liệu</button>
+            </div>
+          </div>
+
+          <div class="pp-card" id="home-delete-account-card">
+            <details class="danger-zone" id="home-delete-account-box">
+              <summary>Xóa tài khoản vĩnh viễn</summary>
+              <p class="danger-desc">Thao tác này sẽ xóa vĩnh viễn tài khoản, thông tin cá nhân, toàn bộ dữ liệu sinh trắc học gương mặt (vector 128 chiều), lịch sử đánh giá và lịch sử bài thuyết trình lưu trên trình duyệt. Hành động không thể hoàn tác.</p>
+              <div class="field" style="margin-top:8px">
+                <label for="home-delete-pw">Nhập mật khẩu hiện tại để xác nhận xóa tài khoản</label>
+                <input type="password" id="home-delete-pw" placeholder="Nhập mật khẩu tài khoản..." autocomplete="current-password">
+              </div>
+              <div class="danger-actions">
+                <button type="button" id="btn-home-delete-account" class="btn btn-danger btn-sm">Xóa tài khoản vĩnh viễn</button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANE 2: PRESENTATION EVALUATION HISTORY -->
+    <section class="pp-pane" id="pane-evaluations">
+      <div class="eval-list-head">
+        <div>
+          <h2 style="font-size:18px;font-weight:700">Lịch sử đánh giá buổi thuyết trình</h2>
+          <p class="muted" style="font-size:13px">Bấm vào từng buổi thuyết trình để xem biểu đồ phân tích chi tiết theo 4 tiêu chí</p>
+        </div>
+        <button type="button" id="btn-refresh-evals" class="btn btn-ghost btn-sm">Làm mới</button>
+      </div>
+      <div id="eval-history-list" class="eval-list-wrap"></div>
+    </section>
+  </main>
+
+  <!-- FACE ENROLLMENT MODAL (3-5 PHOTOS) -->
+  <div id="home-face-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-wide">
+      <button class="modal-close" id="btn-close-home-face" aria-label="Đóng">✕</button>
+      <div class="profile-head" style="margin-bottom:12px">
+        <div>
+          <h2 id="home-face-title">Đăng ký dữ liệu gương mặt</h2>
+          <p class="muted">Chụp từ 3 đến 5 ảnh ở các góc mặt tự nhiên (nhìn thẳng, nghiêng nhẹ trái/phải)</p>
+        </div>
+      </div>
+
+      <div id="home-face-msg" class="form-alert hidden"></div>
+
+      <div class="face-cam-wrap">
+        <video id="home-face-video" autoplay muted playsinline></video>
+        <div class="face-guide-oval" aria-hidden="true"></div>
+      </div>
+
+      <div class="face-capture-bar">
+        <span id="home-face-counter" class="face-counter-text">Đã chụp: 0 / 5 (còn thiếu 3 ảnh)</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" id="btn-home-face-reset" class="btn btn-ghost btn-sm">Chụp lại</button>
+          <button type="button" id="btn-home-face-capture" class="btn btn-primary btn-sm">Chụp hình</button>
+        </div>
+      </div>
+
+      <div id="home-face-thumbs" class="face-thumbs-row"></div>
+
+      <div class="field hidden" id="home-face-modal-pw-wrap" style="margin-top:10px">
+        <label for="home-face-modal-pw">Mật khẩu tài khoản (bắt buộc khi cập nhật)</label>
+        <input type="password" id="home-face-modal-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+      </div>
+
+      <label class="consent-box" for="home-face-consent">
+        <input type="checkbox" id="home-face-consent">
+        <span>Tôi đồng ý cho hệ thống SmartSlide thu thập và xử lý dữ liệu sinh trắc học gương mặt (chỉ lưu vector đặc trưng 128 chiều, không lưu ảnh mặt gốc) nhằm mục đích xác thực quyền điều khiển trình chiếu. Tôi hiểu rằng mình có quyền rút lại sự đồng ý và xóa dữ liệu này bất cứ lúc nào.</span>
+      </label>
+
+      <div class="profile-actions" style="margin-top:14px">
+        <button type="button" id="btn-cancel-home-face" class="btn btn-ghost">Quay lại</button>
+        <button type="button" id="btn-home-face-confirm" class="btn btn-accent" disabled>Xác nhận đăng ký dữ liệu gương mặt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVALUATION DETAIL MODAL -->
+  <div id="eval-detail-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-eval">
+      <button class="modal-close" id="btn-close-eval-detail" aria-label="Đóng">✕</button>
+      <div class="profile-head" style="margin-bottom:14px">
+        <div>
+          <h2 id="eval-detail-title">Chi tiết đánh giá buổi thuyết trình</h2>
+          <p class="muted" id="eval-detail-sub">Phân tích đa tiêu chí trên dữ liệu thực tế</p>
+        </div>
+      </div>
+      <div id="eval-detail-body"></div>
+      <div class="profile-actions" style="margin-top:16px">
+        <button type="button" id="btn-done-eval-detail" class="btn btn-primary">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/profile.js"></script>
+</body>
+</html>

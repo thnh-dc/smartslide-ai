@@ -32,7 +32,7 @@
         <div class="user-menu-wrap">
           <button id="btn-user-menu" class="btn btn-sm btn-ghost btn-hamburger" title="Menu tài khoản" aria-haspopup="true" aria-expanded="false">☰</button>
           <div id="user-menu-dropdown" class="user-menu-dropdown hidden" role="menu">
-            <a href="/" class="menu-item" role="menuitem">Về trang chủ</a>
+            <a href="/" id="menu-home" class="menu-item" role="menuitem">Về trang chủ</a>
             <button type="button" id="menu-profile" class="menu-item" role="menuitem">Quản lý thông tin cá nhân</button>
             <button type="button" id="menu-history" class="menu-item" role="menuitem">Lịch sử thuyết trình</button>
             <div class="menu-divider"></div>
@@ -166,6 +166,11 @@
           <button id="btn-timer-reset" class="btn btn-sm btn-ghost" title="Đặt lại đồng hồ">↺</button>
         </div>
 
+        <div class="control-group session-group">
+          <button id="btn-session-toggle" class="btn btn-accent" title="Bắt đầu / Kết thúc phiên trình chiếu để chấm điểm đánh giá">Bắt đầu trình chiếu</button>
+          <button id="btn-view-eval" class="btn btn-tool hidden" title="Xem biểu đồ đánh giá buổi thuyết trình vừa kết thúc">Xem đánh giá</button>
+        </div>
+
         <div class="control-group output-group">
           <button id="btn-fullscreen" class="btn btn-tool" title="Toàn màn hình chỉ khu vực Slide (Phím F)">Toàn màn</button>
           <button id="btn-hdmi" class="btn btn-primary" title="Mở cửa sổ chỉ hiển thị Slide cho màn hình HDMI / Máy chiếu (Phím H)">Xuất HDMI</button>
@@ -174,114 +179,43 @@
     </main>
   </div>
 
-  <!-- STUDIO PROFILE MODAL -->
-  <div id="studio-profile-modal" class="studio-modal hidden" aria-hidden="true">
-    <div class="studio-modal-card">
-      <button id="btn-close-studio-profile" class="studio-modal-close" aria-label="Đóng">✕</button>
+  <!-- PRESENTATION EVALUATION MODAL -->
+  <div id="studio-eval-modal" class="studio-modal hidden" aria-hidden="true">
+    <div class="studio-modal-card eval-modal-card">
+      <button id="btn-close-eval-modal" class="studio-modal-close" aria-label="Đóng">✕</button>
       <div class="studio-prof-head">
-        <span class="user-avatar lg" id="sp-avatar">U</span>
         <div>
-          <h3 id="sp-title-name">Thông tin cá nhân</h3>
-          <small id="sp-title-email"></small>
+          <h3>Đánh giá buổi thuyết trình</h3>
+          <small id="studio-eval-sub">Phân tích đa tiêu chí theo dữ liệu thực tế trong phiên trình chiếu</small>
         </div>
       </div>
-      <div id="sp-msg" class="sp-alert hidden"></div>
-      <form id="sp-form" class="sp-form">
-        <div class="sp-row">
-          <label>Họ và tên<input type="text" id="sp-name" required minlength="2"></label>
-          <label>Vai trò<input type="text" id="sp-role" placeholder="Giảng viên, Sinh viên..."></label>
-        </div>
-        <label>Đơn vị / Tổ chức<input type="text" id="sp-org" placeholder="Trường học / Công ty..."></label>
-        <label>Giới thiệu ngắn<textarea id="sp-bio" rows="2"></textarea></label>
-        <div class="sp-colors" id="sp-colors">
-          <button type="button" class="sp-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
-          <button type="button" class="sp-dot" data-color="#10b981" style="background:#10b981"></button>
-          <button type="button" class="sp-dot" data-color="#8b5cf6" style="background:#8b5cf6"></button>
-          <button type="button" class="sp-dot" data-color="#ec4899" style="background:#ec4899"></button>
-          <button type="button" class="sp-dot" data-color="#f59e0b" style="background:#f59e0b"></button>
-          <button type="button" class="sp-dot" data-color="#06b6d4" style="background:#06b6d4"></button>
-        </div>
-        <details class="sp-pw">
-          <summary>Đổi mật khẩu (tùy chọn)</summary>
-          <div class="sp-row" style="margin-top:8px">
-            <label>Mật khẩu hiện tại<input type="password" id="sp-cur-pw" autocomplete="current-password"></label>
-            <label>Mật khẩu mới<input type="password" id="sp-new-pw" minlength="6" autocomplete="new-password"></label>
-          </div>
-        </details>
-        <div class="face-enroll-box">
-          <div class="face-enroll-head">
-            <strong>Dữ liệu gương mặt (Facial Authentication)</strong>
-            <span id="face-enroll-status" class="face-status-tag">Chưa đăng ký</span>
-          </div>
-          <p class="face-enroll-desc">Chủ tài khoản đã đăng ký gương mặt (xác thực >= 65% trên webcam) được quyền điều khiển slide ngay mà không cần giơ 3 ngón tay.</p>
-          <label id="face-pw-wrap" class="hidden" style="margin-top:2px">
-            Mật khẩu tài khoản (bắt buộc khi thay đổi hoặc xóa)
-            <input type="password" id="sp-face-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
-          </label>
-          <div class="face-enroll-actions">
-            <button type="button" id="btn-face-enroll" class="btn btn-sm btn-primary">Đăng ký gương mặt</button>
-            <button type="button" id="btn-face-delete" class="btn btn-sm btn-ghost hidden">Xóa dữ liệu</button>
-          </div>
-        </div>
-        <details class="sp-danger" id="sp-delete-account-box">
-          <summary>Xóa tài khoản vĩnh viễn</summary>
-          <p class="sp-danger-desc">Thao tác này sẽ xóa vĩnh viễn tài khoản, thông tin cá nhân, toàn bộ dữ liệu sinh trắc học gương mặt (vector 128 chiều) và lịch sử bài thuyết trình lưu trên trình duyệt. Hành động không thể hoàn tác.</p>
-          <label style="margin-top:8px">
-            Nhập mật khẩu hiện tại để xác nhận xóa tài khoản
-            <input type="password" id="sp-delete-pw" placeholder="Nhập mật khẩu tài khoản..." autocomplete="current-password">
-          </label>
-          <div class="sp-actions" style="margin-top:8px">
-            <button type="button" id="btn-sp-delete-account" class="btn btn-sm btn-danger">Xóa tài khoản vĩnh viễn</button>
-          </div>
-        </details>
-        <div class="sp-actions">
-          <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
-        </div>
-      </form>
+      <div id="studio-eval-alert" class="sp-alert hidden"></div>
+      <div id="studio-eval-body"></div>
+      <div class="sp-actions eval-modal-footer">
+        <a href="profile.html?tab=evaluations" id="btn-eval-goto-profile" class="btn btn-ghost hidden">Xem trong Hồ sơ</a>
+        <button type="button" id="btn-save-eval" class="btn btn-accent">Lưu lại đánh giá</button>
+        <button type="button" id="btn-done-eval-modal" class="btn btn-primary">Đóng</button>
+      </div>
     </div>
   </div>
 
-  <!-- FACE ENROLLMENT MODAL (3-5 PHOTOS) -->
-  <div id="studio-face-modal" class="studio-modal hidden" aria-hidden="true">
-    <div class="studio-modal-card face-modal-card">
-      <button id="btn-close-face-modal" class="studio-modal-close" aria-label="Đóng">✕</button>
+  <!-- UNSAVED EVALUATION GUARD MODAL -->
+  <div id="studio-unsaved-modal" class="studio-modal hidden" aria-hidden="true">
+    <div class="studio-modal-card" style="max-width:440px">
+      <button id="btn-close-unsaved-modal" class="studio-modal-close" aria-label="Đóng">✕</button>
       <div class="studio-prof-head">
         <div>
-          <h3 id="face-modal-title">Đăng ký dữ liệu gương mặt</h3>
-          <small>Chụp từ 3 đến 5 ảnh ở các góc mặt tự nhiên (nhìn thẳng, nghiêng nhẹ trái/phải)</small>
+          <h3>Bài đánh giá chưa được lưu</h3>
+          <small>Bạn vừa hoàn thành một phiên thuyết trình và chưa lưu kết quả đánh giá.</small>
         </div>
       </div>
-
-      <div id="face-modal-msg" class="sp-alert hidden"></div>
-
-      <div class="face-cam-wrap">
-        <video id="face-enroll-video" autoplay muted playsinline></video>
-        <div class="face-guide-oval" aria-hidden="true"></div>
-      </div>
-
-      <div class="face-capture-bar">
-        <span id="face-capture-counter" class="face-counter-text">Đã chụp: 0 / 5 (còn thiếu 3 ảnh)</span>
-        <div style="display:flex;gap:6px">
-          <button type="button" id="btn-face-reset-shots" class="btn btn-sm btn-ghost">Chụp lại</button>
-          <button type="button" id="btn-face-capture" class="btn btn-sm btn-primary">Chụp hình</button>
-        </div>
-      </div>
-
-      <div id="face-thumbs-row" class="face-thumbs-row"></div>
-
-      <label id="face-modal-pw-wrap" class="sp-form-label hidden" style="margin-top:8px">
-        Mật khẩu tài khoản (bắt buộc khi cập nhật)
-        <input type="password" id="face-modal-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
-      </label>
-
-      <label class="face-consent-box" for="face-modal-consent">
-        <input type="checkbox" id="face-modal-consent">
-        <span>Tôi đồng ý cho hệ thống SmartSlide thu thập và xử lý dữ liệu sinh trắc học gương mặt (chỉ lưu vector đặc trưng 128 chiều, không lưu ảnh mặt gốc) nhằm mục đích xác thực quyền điều khiển trình chiếu. Tôi hiểu rằng mình có quyền rút lại sự đồng ý và xóa dữ liệu này bất cứ lúc nào.</span>
-      </label>
-
-      <div class="sp-actions" style="margin-top:12px;gap:8px">
-        <button type="button" id="btn-cancel-face-modal" class="btn btn-ghost">Quay lại</button>
-        <button type="button" id="btn-face-confirm" class="btn btn-accent" disabled>Xác nhận đăng ký dữ liệu gương mặt</button>
+      <p style="font-size:13px;color:#cbd5e1;line-height:1.55;margin-bottom:16px">
+        Bạn có muốn <strong>lưu lại bài đánh giá</strong> vào trang Quản lý thông tin cá nhân trước khi rời đi không?
+      </p>
+      <div class="sp-actions" style="gap:8px;flex-wrap:wrap">
+        <button type="button" id="btn-unsaved-cancel" class="btn btn-ghost">Hủy</button>
+        <button type="button" id="btn-unsaved-discard" class="btn btn-danger">Không lưu &amp; tiếp tục</button>
+        <button type="button" id="btn-unsaved-save" class="btn btn-accent">Lưu đánh giá &amp; tiếp tục</button>
       </div>
     </div>
   </div>

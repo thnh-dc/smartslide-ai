@@ -8,8 +8,10 @@ import { drawHandSkeleton } from './webcamOverlay.js';
 import { parsePptxFile } from './pptxParser.js';
 import { parsePdfFile } from './pdfParser.js';
 import { SlideEngine, TRANSITIONS } from './slideEngine.js';
-import { saveDeckToHistory, listDeckHistory, deleteDeckHistory, clearUserDeckHistory } from './deckHistory.js';
+import { saveDeckToHistory, listDeckHistory, deleteDeckHistory } from './deckHistory.js';
 import { FaceAuthEngine } from './faceAuth.js';
+import { PresentationAnalytics } from './sessionAnalytics.js';
+import { renderEvaluationHtml } from './evaluationView.js';
 
 // DOM refs
 const el = (id) => document.getElementById(id);
@@ -239,6 +241,7 @@ function goToSlide(idx, { animate = true, burst = false, toast = '' } = {}) {
     return;
   }
   currentIndex = engine.goTo(clamped, { animate });
+  analytics.onSlideChange(currentIndex);
   if (burst) engine.triggerBurst();
   updateSlideUI();
   channel.postMessage({
@@ -264,7 +267,9 @@ function prevSlide(opts = {}) {
 }
 
 function setZoomLevel(z) {
+  const prevZoom = currentZoom;
   currentZoom = Math.max(1, Math.min(2.5, z));
+  if (prevZoom <= 1.05 && currentZoom > 1.15) analytics.recordToolEvent('zoom');
   if (currentZoom <= 1.001) {
     currentPanX = 0;
     currentPanY = 0;
@@ -284,6 +289,7 @@ function setPanPosition(px, py) {
 
 function setSorterState(open) {
   sorterOpen = Boolean(open);
+  if (sorterOpen) analytics.recordToolEvent('sorter');
   if (sorterOpen && boardOpen) setBoardState(false);
   engine.setSorter(sorterOpen, (selectedIdx) => {
     setSorterState(false);
@@ -296,6 +302,7 @@ function setSorterState(open) {
 
 function setBoardState(open) {
   boardOpen = Boolean(open);
+  if (boardOpen) analytics.recordToolEvent('boardOpen');
   if (boardOpen && sorterOpen) setSorterState(false);
   pinkyWasDrawing = false;
   engine.setBoard(boardOpen);
@@ -336,7 +343,15 @@ function setBlackoutState(on) {
   showToast(blackout ? '⬛ Màn hình tạm nghỉ' : '☀️ Đã bật lại màn hình');
 }
 
+const analytics = new PresentationAnalytics();
+let currentEvaluation = null;
+let hasUnsavedEvaluation = false;
+let pendingNavAction = null;
+let hasRealDeck = false;
+let lastLaserActive = false;
+
 function setLaserState(active, x = 0.5, y = 0.5) {
+  lastLaserActive = Boolean(active);
   engine.setLaser(active, x, y);
   channel.postMessage({ type: 'laser', active, x, y });
 }
@@ -357,6 +372,7 @@ async function handlePptxFile(file) {
       ? await parsePdfFile(file, file.name, (pg, total) => showToast(`Đang xử lý PDF: trang ${pg} / ${total}...`))
       : await parsePptxFile(file, file.name);
     loadDeck(parsed);
+    hasRealDeck = true;
     if (currentUser?.id) {
       saveDeckToHistory(currentUser.id, parsed).catch((e) => console.warn('History save failed:', e));
     }
@@ -758,6 +774,21 @@ function runTrackingLoop() {
       const res = gestures.update(hands, t, currentZoom, boardOpen, faceContext);
       drawHandSkeleton(canvasEl, hands, res.pose, res.confirmedIndices, res.armingIndex, lastFacesInfo);
 
+      if (analytics.active) {
+        const primaryFace = lastOwnerMirroredBox || (lastFacesInfo[0]?.box
+          ? { x: 1 - (lastFacesInfo[0].box.x + lastFacesInfo[0].box.w), w: lastFacesInfo[0].box.w }
+          : null);
+        analytics.recordFrame({
+          camActive: true,
+          faceDetected: lastFacesInfo.length > 0 || faceVerified,
+          faceVerified,
+          faceCenterX: primaryFace ? primaryFace.x + primaryFace.w * 0.5 : null,
+          handDetected: hands.length > 0,
+          laserActive: lastLaserActive,
+          distanceM: gestures.distanceM,
+        });
+      }
+
       gestureBadge.textContent = res.badge;
       gestureProgressBar.style.width = `${Math.round((res.holdProgress || 0) * 100)}%`;
 
@@ -770,6 +801,7 @@ function runTrackingLoop() {
       } else {
         if (pinkyWasDrawing) {
           engine.boardEndStroke();
+          analytics.recordToolEvent('boardStroke');
           pinkyWasDrawing = false;
         }
         engine.setBoardPenCursor(false);
@@ -923,6 +955,7 @@ function runTrackingLoop() {
         } else if (ev.type === 'toggleSorter') {
           setSorterState(!sorterOpen);
         } else if (ev.type === 'next') {
+          analytics.recordToolEvent('gestureNav');
           if (sorterOpen) {
             const ratio = engine.scrollSorter(0.65);
             channel.postMessage({ type: 'sorter-scroll', ratio });
@@ -932,6 +965,7 @@ function runTrackingLoop() {
             nextSlide({ burst: Boolean(ev.burst), toast: label });
           }
         } else if (ev.type === 'prev') {
+          analytics.recordToolEvent('gestureNav');
           if (sorterOpen) {
             const ratio = engine.scrollSorter(-0.65);
             channel.postMessage({ type: 'sorter-scroll', ratio });
@@ -1055,329 +1089,6 @@ function updateFaceEnrollUI() {
   }
 }
 
-// --- Interactive Face Enrollment Modal (3-5 photos) ---
-const faceModal = el('studio-face-modal');
-const faceEnrollVideo = el('face-enroll-video');
-const faceModalMsg = el('face-modal-msg');
-const faceCounterEl = el('face-capture-counter');
-const faceThumbsEl = el('face-thumbs-row');
-const btnFaceCapture = el('btn-face-capture');
-const btnFaceConfirm = el('btn-face-confirm');
-const btnFaceResetShots = el('btn-face-reset-shots');
-const faceModalConsent = el('face-modal-consent');
-
-const FACE_MIN_SHOTS = 3;
-const FACE_MAX_SHOTS = 5;
-let faceEnrollStream = null;
-let faceCapturedShots = []; // [{ dataUrl, descriptor }]
-
-function updateFaceConfirmState() {
-  if (!btnFaceConfirm) return;
-  const enoughShots = faceCapturedShots.length >= FACE_MIN_SHOTS;
-  const consented = Boolean(faceModalConsent?.checked);
-  btnFaceConfirm.disabled = !(enoughShots && consented);
-}
-
-faceModalConsent?.addEventListener('change', updateFaceConfirmState);
-
-function setFaceModalAlert(text, type = 'err') {
-  if (!faceModalMsg) return;
-  if (!text) {
-    faceModalMsg.classList.add('hidden');
-    return;
-  }
-  faceModalMsg.textContent = text;
-  faceModalMsg.className = `sp-alert ${type}`;
-}
-
-function renderFaceEnrollmentSlots() {
-  const count = faceCapturedShots.length;
-  const missing = Math.max(0, FACE_MIN_SHOTS - count);
-  if (faceCounterEl) {
-    faceCounterEl.textContent = missing > 0
-      ? `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (còn thiếu ${missing} ảnh)`
-      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ ảnh — hãy đánh dấu đồng ý bên dưới)`;
-  }
-  if (btnFaceCapture) btnFaceCapture.disabled = count >= FACE_MAX_SHOTS;
-  updateFaceConfirmState();
-
-  if (!faceThumbsEl) return;
-  faceThumbsEl.innerHTML = '';
-  for (let i = 0; i < FACE_MAX_SHOTS; i++) {
-    const slot = document.createElement('div');
-    const shot = faceCapturedShots[i];
-    slot.className = 'face-thumb-slot' + (shot ? ' filled' : '');
-    if (shot) {
-      slot.innerHTML = `<img src="${shot.dataUrl}" alt="Ảnh ${i + 1}"><button type="button" class="face-thumb-del" data-idx="${i}" title="Xóa ảnh này">×</button>`;
-      slot.querySelector('.face-thumb-del').addEventListener('click', () => {
-        faceCapturedShots.splice(i, 1);
-        renderFaceEnrollmentSlots();
-      });
-    } else {
-      slot.textContent = i < FACE_MIN_SHOTS ? `Ảnh ${i + 1}*` : `Ảnh ${i + 1}`;
-    }
-    faceThumbsEl.appendChild(slot);
-  }
-}
-
-async function openFaceEnrollModal() {
-  closeStudioProfile();
-  faceCapturedShots = [];
-  setFaceModalAlert('');
-  const alreadyHas = Boolean(currentUser?.hasFaceData);
-  if (el('face-modal-title')) {
-    el('face-modal-title').textContent = alreadyHas ? 'Cập nhật dữ liệu gương mặt' : 'Đăng ký dữ liệu gương mặt';
-  }
-  if (btnFaceConfirm) {
-    btnFaceConfirm.textContent = alreadyHas
-      ? 'Xác nhận cập nhật dữ liệu gương mặt'
-      : 'Xác nhận đăng ký dữ liệu gương mặt';
-  }
-  el('face-modal-pw-wrap')?.classList.toggle('hidden', !alreadyHas);
-  if (el('face-modal-pw')) el('face-modal-pw').value = el('sp-face-pw')?.value || '';
-  if (faceModalConsent) faceModalConsent.checked = false;
-
-  renderFaceEnrollmentSlots();
-  faceModal.classList.remove('hidden');
-  faceModal.setAttribute('aria-hidden', 'false');
-
-  try {
-    if (camera.running && camera.stream) {
-      faceEnrollVideo.srcObject = camera.stream;
-    } else {
-      faceEnrollStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-        audio: false,
-      });
-      faceEnrollVideo.srcObject = faceEnrollStream;
-    }
-    await faceEnrollVideo.play();
-    setFaceModalAlert('Đang chuẩn bị mô hình nhận diện gương mặt...', 'ok');
-    await faceAuth.init();
-    setFaceModalAlert('');
-  } catch (err) {
-    setFaceModalAlert(`Không thể khởi tạo camera/mô hình: ${err.message || err}`, 'err');
-  }
-}
-
-function closeFaceEnrollModal() {
-  if (faceEnrollStream) {
-    faceEnrollStream.getTracks().forEach((t) => t.stop());
-    faceEnrollStream = null;
-  }
-  if (faceEnrollVideo) faceEnrollVideo.srcObject = null;
-  faceModal?.classList.add('hidden');
-  faceModal?.setAttribute('aria-hidden', 'true');
-}
-
-el('btn-face-enroll')?.addEventListener('click', openFaceEnrollModal);
-el('btn-close-face-modal')?.addEventListener('click', () => { closeFaceEnrollModal(); openStudioProfile(); });
-el('btn-cancel-face-modal')?.addEventListener('click', () => { closeFaceEnrollModal(); openStudioProfile(); });
-faceModal?.addEventListener('click', (e) => {
-  if (e.target === faceModal) { closeFaceEnrollModal(); openStudioProfile(); }
-});
-
-btnFaceResetShots?.addEventListener('click', () => {
-  faceCapturedShots = [];
-  setFaceModalAlert('');
-  renderFaceEnrollmentSlots();
-});
-
-btnFaceCapture?.addEventListener('click', async () => {
-  if (faceCapturedShots.length >= FACE_MAX_SHOTS) return;
-  setFaceModalAlert('');
-  btnFaceCapture.disabled = true;
-  const prevLabel = btnFaceCapture.textContent;
-  btnFaceCapture.textContent = 'Đang xử lý...';
-  try {
-    if (!faceAuth.ready) await faceAuth.init();
-    const box = await faceAuth.detectFace(faceEnrollVideo);
-    if (!box) throw new Error('Không phát hiện rõ gương mặt. Hãy nhìn thẳng vào khung tròn và đủ ánh sáng.');
-    const descriptor = await faceAuth.extractEmbedding(faceEnrollVideo, box);
-    if (!descriptor) throw new Error('Không thể trích xuất đặc trưng gương mặt.');
-
-    // Capture mirrored thumbnail preview
-    const c = document.createElement('canvas');
-    c.width = 160;
-    c.height = 160;
-    const ctx = c.getContext('2d');
-    const vw = faceEnrollVideo.videoWidth || 640;
-    const vh = faceEnrollVideo.videoHeight || 480;
-    const side = Math.min(vw, vh);
-    const sx = (vw - side) * 0.5;
-    const sy = (vh - side) * 0.5;
-    ctx.translate(160, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(faceEnrollVideo, sx, sy, side, side, 0, 0, 160, 160);
-
-    faceCapturedShots.push({ dataUrl: c.toDataURL('image/jpeg', 0.8), descriptor });
-    renderFaceEnrollmentSlots();
-  } catch (err) {
-    setFaceModalAlert(err.message || String(err), 'err');
-  } finally {
-    btnFaceCapture.textContent = prevLabel;
-    btnFaceCapture.disabled = faceCapturedShots.length >= FACE_MAX_SHOTS;
-  }
-});
-
-btnFaceConfirm?.addEventListener('click', async () => {
-  if (faceCapturedShots.length < FACE_MIN_SHOTS) return;
-  if (!faceModalConsent?.checked) {
-    setFaceModalAlert('Vui lòng đánh dấu đồng ý cho phép hệ thống thu thập dữ liệu gương mặt trước khi xác nhận.', 'err');
-    return;
-  }
-  const alreadyHas = Boolean(currentUser?.hasFaceData);
-  const currentPassword = el('face-modal-pw')?.value || '';
-  if (alreadyHas && !currentPassword) {
-    setFaceModalAlert('Vui lòng nhập mật khẩu tài khoản để xác nhận cập nhật dữ liệu gương mặt.', 'err');
-    return;
-  }
-
-  btnFaceConfirm.disabled = true;
-  const prevLabel = btnFaceConfirm.textContent;
-  btnFaceConfirm.textContent = 'Đang lưu...';
-  try {
-    const descriptors = faceCapturedShots.map((s) => s.descriptor);
-    const res = await fetch('/api/auth/face', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ descriptors, currentPassword, consentAccepted: true }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
-    currentUser = data.user;
-    faceLastVerifiedAt = performance.now() / 1000;
-    faceScorePct = 100;
-    updateFaceEnrollUI();
-    closeFaceEnrollModal();
-    showToast(`Đã lưu ${descriptors.length} ảnh gương mặt vào tài khoản thành công.`);
-  } catch (err) {
-    setFaceModalAlert(err.message || String(err), 'err');
-    updateFaceConfirmState();
-  } finally {
-    btnFaceConfirm.textContent = prevLabel;
-  }
-});
-
-el('btn-face-delete')?.addEventListener('click', async () => {
-  const msg = el('sp-msg');
-  const currentPassword = el('sp-face-pw')?.value || '';
-  if (!currentPassword) {
-    if (msg) {
-      msg.textContent = 'Vui lòng nhập mật khẩu tài khoản để xóa dữ liệu gương mặt.';
-      msg.className = 'sp-alert err';
-    }
-    return;
-  }
-  if (!confirm('Xóa dữ liệu gương mặt đã đăng ký của tài khoản này?')) return;
-  try {
-    const res = await fetch('/api/auth/face', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Không thể xóa.');
-    currentUser = data.user;
-    if (el('sp-face-pw')) el('sp-face-pw').value = '';
-    faceVerified = false;
-    faceLocked = false;
-    lockedFaceRawBox = null;
-    faceLockedLostSince = null;
-    faceScorePct = 0;
-    lastFacesInfo = [];
-    lastOwnerMirroredBox = null;
-    lastOtherMirroredBoxes = [];
-    updateFaceEnrollUI();
-    if (msg) {
-      msg.textContent = 'Đã xóa dữ liệu gương mặt.';
-      msg.className = 'sp-alert ok';
-    }
-    showToast('Đã xóa dữ liệu gương mặt.');
-  } catch (err) {
-    if (msg) {
-      msg.textContent = err.message;
-      msg.className = 'sp-alert err';
-    }
-  }
-});
-
-el('btn-sp-delete-account')?.addEventListener('click', async () => {
-  const msg = el('sp-msg');
-  const currentPassword = el('sp-delete-pw')?.value || '';
-  if (!currentPassword) {
-    if (msg) {
-      msg.textContent = 'Vui lòng nhập mật khẩu tài khoản để xác nhận xóa tài khoản.';
-      msg.className = 'sp-alert err';
-    }
-    return;
-  }
-  const ok = confirm(
-    'Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản này?\n\nToàn bộ thông tin cá nhân, dữ liệu sinh trắc học gương mặt và lịch sử thuyết trình sẽ bị xóa và không thể khôi phục.'
-  );
-  if (!ok) return;
-
-  const btn = el('btn-sp-delete-account');
-  btn.disabled = true;
-  const prevText = btn.textContent;
-  btn.textContent = 'Đang xóa...';
-  try {
-    const deletedUserId = currentUser?.id;
-    const res = await fetch('/api/auth/delete-account', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Không thể xóa tài khoản.');
-    if (deletedUserId) await clearUserDeckHistory(deletedUserId);
-    alert('Tài khoản và toàn bộ dữ liệu cá nhân liên quan đã được xóa vĩnh viễn khỏi hệ thống.');
-    window.location.href = 'index.html';
-  } catch (err) {
-    if (msg) {
-      msg.textContent = err.message;
-      msg.className = 'sp-alert err';
-    }
-  } finally {
-    btn.disabled = false;
-    btn.textContent = prevText;
-  }
-});
-
-function openStudioProfile() {
-  if (!currentUser) return;
-  const modal = el('studio-profile-modal');
-  if (!modal) return;
-  el('sp-msg').classList.add('hidden');
-  spColor = currentUser.avatarColor || '#3b82f6';
-  el('sp-avatar').textContent = userInitials(currentUser.fullName);
-  el('sp-avatar').style.background = spColor;
-  el('sp-title-name').textContent = currentUser.fullName;
-  el('sp-title-email').textContent = currentUser.email;
-  el('sp-name').value = currentUser.fullName || '';
-  el('sp-role').value = currentUser.role || '';
-  el('sp-org').value = currentUser.organization || '';
-  el('sp-bio').value = currentUser.bio || '';
-  el('sp-cur-pw').value = '';
-  el('sp-new-pw').value = '';
-  const delBox = el('sp-delete-account-box');
-  if (delBox) {
-    delBox.classList.toggle('hidden', Boolean(currentUser.isAdmin));
-    delBox.open = false;
-  }
-  if (el('sp-delete-pw')) el('sp-delete-pw').value = '';
-  document.querySelectorAll('#sp-colors .sp-dot').forEach((d) => d.classList.toggle('active', d.dataset.color === spColor));
-  modal.classList.remove('hidden');
-  modal.setAttribute('aria-hidden', 'false');
-}
-
-function closeStudioProfile() {
-  const modal = el('studio-profile-modal');
-  if (!modal) return;
-  modal.classList.add('hidden');
-  modal.setAttribute('aria-hidden', 'true');
-}
-
 // Hamburger dropdown menu
 const btnUserMenu = el('btn-user-menu');
 const userMenuDropdown = el('user-menu-dropdown');
@@ -1440,8 +1151,9 @@ async function renderHistoryList() {
       row.addEventListener('click', (e) => {
         if (e.target.closest('.history-del-btn')) return;
         loadDeck(item.deck);
+        hasRealDeck = true;
         closeHistoryModal();
-        showToast(`📚 Đã mở lại "${item.name}" (${item.slideCount} slides)`);
+        showToast(`Đã mở lại "${item.name}" (${item.slideCount} slides)`);
       });
       row.querySelector('.history-del-btn').addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -1455,68 +1167,209 @@ async function renderHistoryList() {
   }
 }
 
-el('menu-profile')?.addEventListener('click', () => { closeUserMenu(); openStudioProfile(); });
-el('menu-history')?.addEventListener('click', openHistoryModal);
-el('studio-user-btn')?.addEventListener('click', openStudioProfile);
-el('btn-close-studio-profile')?.addEventListener('click', closeStudioProfile);
-el('btn-close-studio-history')?.addEventListener('click', closeHistoryModal);
-el('studio-profile-modal')?.addEventListener('click', (e) => {
-  if (e.target === el('studio-profile-modal')) closeStudioProfile();
+// --- Presentation Session & Evaluation Controller ---
+const btnSessionToggle = el('btn-session-toggle');
+const btnViewEval = el('btn-view-eval');
+const evalModal = el('studio-eval-modal');
+const evalBodyEl = el('studio-eval-body');
+const evalAlertEl = el('studio-eval-alert');
+const btnSaveEval = el('btn-save-eval');
+const btnEvalGotoProfile = el('btn-eval-goto-profile');
+
+const unsavedModal = el('studio-unsaved-modal');
+
+// Background 2Hz sample when webcam is OFF so presentation analytics still records laser/duration cleanly
+setInterval(() => {
+  if (analytics.active && !camera.running) {
+    analytics.recordFrame({
+      camActive: false,
+      faceDetected: false,
+      faceVerified: false,
+      handDetected: false,
+      laserActive: lastLaserActive,
+    });
+  }
+}, 500);
+
+function setEvalAlert(text, type = 'ok') {
+  if (!evalAlertEl) return;
+  if (!text) { evalAlertEl.classList.add('hidden'); return; }
+  evalAlertEl.textContent = text;
+  evalAlertEl.className = `sp-alert ${type}`;
+}
+
+function openEvaluationModal() {
+  if (!currentEvaluation || !evalModal) return;
+  setEvalAlert('');
+  if (evalBodyEl) evalBodyEl.innerHTML = renderEvaluationHtml(currentEvaluation);
+  if (btnSaveEval) {
+    btnSaveEval.disabled = !hasUnsavedEvaluation;
+    btnSaveEval.textContent = hasUnsavedEvaluation ? 'Lưu lại đánh giá' : 'Đã lưu vào Hồ sơ';
+  }
+  btnEvalGotoProfile?.classList.toggle('hidden', hasUnsavedEvaluation);
+  evalModal.classList.remove('hidden');
+  evalModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeEvaluationModal() {
+  if (!evalModal) return;
+  evalModal.classList.add('hidden');
+  evalModal.setAttribute('aria-hidden', 'true');
+}
+
+async function saveCurrentEvaluation() {
+  if (!currentEvaluation) return false;
+  if (!hasUnsavedEvaluation) return true;
+  if (btnSaveEval) {
+    btnSaveEval.disabled = true;
+    btnSaveEval.textContent = 'Đang lưu...';
+  }
+  try {
+    const res = await fetch('/api/auth/evaluations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(currentEvaluation),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể lưu bài đánh giá.');
+    currentEvaluation = data.evaluation || currentEvaluation;
+    hasUnsavedEvaluation = false;
+    if (btnSaveEval) {
+      btnSaveEval.disabled = true;
+      btnSaveEval.textContent = 'Đã lưu vào Hồ sơ';
+    }
+    btnEvalGotoProfile?.classList.remove('hidden');
+    setEvalAlert('Đã lưu bài đánh giá vào trang Quản lý thông tin cá nhân thành công!', 'ok');
+    showToast('Đã lưu đánh giá buổi thuyết trình vào Hồ sơ cá nhân');
+    return true;
+  } catch (err) {
+    setEvalAlert(err.message || String(err), 'err');
+    if (btnSaveEval) {
+      btnSaveEval.disabled = false;
+      btnSaveEval.textContent = 'Lưu lại đánh giá';
+    }
+    return false;
+  }
+}
+
+btnSessionToggle?.addEventListener('click', () => {
+  if (!analytics.active) {
+    if (!hasRealDeck || !deck || !deck.slides?.length) {
+      showToast('Vui lòng Import file .PPTX hoặc .PDF trước khi bắt đầu trình chiếu');
+      return;
+    }
+    analytics.start(deck, currentIndex);
+    currentEvaluation = null;
+    hasUnsavedEvaluation = false;
+    btnViewEval?.classList.add('hidden');
+    btnSessionToggle.classList.add('recording');
+    btnSessionToggle.textContent = 'Kết thúc trình chiếu';
+    // Auto reset & start presenter timer
+    if (!timerRunning) {
+      btnTimerReset?.click();
+      btnTimer?.click();
+    }
+    showToast('Đã bắt đầu phiên trình chiếu — đang thu thập dữ liệu đánh giá');
+  } else {
+    currentEvaluation = analytics.stop();
+    hasUnsavedEvaluation = true;
+    btnSessionToggle.classList.remove('recording');
+    btnSessionToggle.textContent = 'Bắt đầu trình chiếu';
+    if (timerRunning) btnTimer?.click();
+    btnViewEval?.classList.remove('hidden');
+    showToast(`Kết thúc trình chiếu · Điểm tổng: ${currentEvaluation.overallScore}/100`);
+    openEvaluationModal();
+  }
 });
+
+btnViewEval?.addEventListener('click', openEvaluationModal);
+btnSaveEval?.addEventListener('click', saveCurrentEvaluation);
+el('btn-close-eval-modal')?.addEventListener('click', closeEvaluationModal);
+el('btn-done-eval-modal')?.addEventListener('click', closeEvaluationModal);
+evalModal?.addEventListener('click', (e) => {
+  if (e.target === evalModal) closeEvaluationModal();
+});
+
+// Unsaved evaluation guard before Logout / Home / Profile navigation / Tab close
+function guardUnsavedEvaluation(proceedFn) {
+  if (!hasUnsavedEvaluation || !currentEvaluation) {
+    proceedFn();
+    return;
+  }
+  pendingNavAction = proceedFn;
+  unsavedModal?.classList.remove('hidden');
+  unsavedModal?.setAttribute('aria-hidden', 'false');
+}
+
+function closeUnsavedModal() {
+  pendingNavAction = null;
+  unsavedModal?.classList.add('hidden');
+  unsavedModal?.setAttribute('aria-hidden', 'true');
+}
+
+el('btn-close-unsaved-modal')?.addEventListener('click', closeUnsavedModal);
+el('btn-unsaved-cancel')?.addEventListener('click', closeUnsavedModal);
+unsavedModal?.addEventListener('click', (e) => {
+  if (e.target === unsavedModal) closeUnsavedModal();
+});
+
+el('btn-unsaved-discard')?.addEventListener('click', () => {
+  const fn = pendingNavAction;
+  hasUnsavedEvaluation = false;
+  closeUnsavedModal();
+  if (fn) fn();
+});
+
+el('btn-unsaved-save')?.addEventListener('click', async () => {
+  const btn = el('btn-unsaved-save');
+  const fn = pendingNavAction;
+  if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu...'; }
+  const ok = await saveCurrentEvaluation();
+  if (btn) { btn.disabled = false; btn.textContent = 'Lưu đánh giá & tiếp tục'; }
+  if (ok) {
+    closeUnsavedModal();
+    if (fn) fn();
+  }
+});
+
+// Warn when closing tab or reloading while evaluation is unsaved or session is active
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsavedEvaluation || analytics.active) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+// Menu navigation (Profile is now a dedicated page: profile.html)
+el('menu-home')?.addEventListener('click', (e) => {
+  if (!hasUnsavedEvaluation) return;
+  e.preventDefault();
+  closeUserMenu();
+  guardUnsavedEvaluation(() => { window.location.href = '/'; });
+});
+
+el('menu-profile')?.addEventListener('click', () => {
+  closeUserMenu();
+  guardUnsavedEvaluation(() => { window.location.href = 'profile.html'; });
+});
+
+el('studio-user-btn')?.addEventListener('click', () => {
+  guardUnsavedEvaluation(() => { window.location.href = 'profile.html'; });
+});
+
+el('menu-history')?.addEventListener('click', openHistoryModal);
+el('btn-close-studio-history')?.addEventListener('click', closeHistoryModal);
 historyModal?.addEventListener('click', (e) => {
   if (e.target === historyModal) closeHistoryModal();
 });
-document.querySelectorAll('#sp-colors .sp-dot').forEach((dot) => {
-  dot.addEventListener('click', () => {
-    spColor = dot.dataset.color;
-    el('sp-avatar').style.background = spColor;
-    document.querySelectorAll('#sp-colors .sp-dot').forEach((d) => d.classList.toggle('active', d === dot));
-  });
-});
 
-el('sp-form')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const msg = el('sp-msg');
-  msg.classList.add('hidden');
-  const payload = {
-    fullName: el('sp-name').value.trim(),
-    role: el('sp-role').value.trim(),
-    organization: el('sp-org').value.trim(),
-    bio: el('sp-bio').value.trim(),
-    avatarColor: spColor,
-  };
-  const newPassword = el('sp-new-pw').value;
-  if (newPassword) {
-    payload.currentPassword = el('sp-cur-pw').value;
-    payload.newPassword = newPassword;
-  }
-  try {
-    const res = await fetch('/api/auth/profile', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Không thể cập nhật thông tin.');
-    currentUser = data.user;
-    renderStudioUser();
-    el('sp-title-name').textContent = currentUser.fullName;
-    el('sp-avatar').textContent = userInitials(currentUser.fullName);
-    el('sp-cur-pw').value = '';
-    el('sp-new-pw').value = '';
-    msg.textContent = '✅ Đã cập nhật thông tin cá nhân!';
-    msg.className = 'sp-alert ok';
-  } catch (err) {
-    msg.textContent = err.message;
-    msg.className = 'sp-alert err';
-  }
-});
-
-el('menu-logout')?.addEventListener('click', async () => {
+el('menu-logout')?.addEventListener('click', () => {
   closeUserMenu();
-  if (camera.running) camera.stop();
-  await fetch('/api/auth/logout', { method: 'POST' });
-  window.location.href = '/?auth=login';
+  guardUnsavedEvaluation(async () => {
+    if (camera.running) camera.stop();
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/?auth=login';
+  });
 });
 
 // Boot: verify authentication first, then load Demo Deck

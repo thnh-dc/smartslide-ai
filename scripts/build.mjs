@@ -13,6 +13,7 @@ await mkdir(join(OUT, 'vendor', 'mediapipe'), { recursive: true });
 const STATIC_FILES = [
   'index.html',
   'studio.html',
+  'profile.html',
   'admin.html',
   'display.html',
   'styles.css',
