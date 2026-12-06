@@ -48,6 +48,8 @@
     .badge-active { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
     .badge-locked { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
     .badge-face { background: rgba(6, 182, 212, 0.16); color: #67e8f9; }
+    .badge-consent { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-legacy { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
 
     .act-group { display: flex; flex-wrap: wrap; gap: 5px; }
     .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 7px; }
@@ -114,6 +116,7 @@
             <option value="active">Đang hoạt động</option>
             <option value="locked">Đang bị khóa</option>
             <option value="face">Đã đăng ký Facial Authentication</option>
+            <option value="consent">Đã đồng ý thu thập dữ liệu mặt</option>
             <option value="admin">Quản trị viên</option>
           </select>
         </div>
@@ -128,6 +131,7 @@
               <th>Đơn vị / Vai trò</th>
               <th>Quyền</th>
               <th>Facial Authentication</th>
+              <th>Đồng ý thu thập DL</th>
               <th>Trạng thái</th>
               <th>Đăng nhập gần nhất</th>
               <th>Thao tác</th>

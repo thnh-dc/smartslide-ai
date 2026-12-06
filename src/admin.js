@@ -91,6 +91,7 @@ function renderTable() {
     if (mode === 'active' && u.status === 'locked') return false;
     if (mode === 'locked' && u.status !== 'locked') return false;
     if (mode === 'face' && !u.hasFaceData) return false;
+    if (mode === 'consent' && !u.faceConsentAt) return false;
     if (mode === 'admin' && !u.isAdmin) return false;
     if (!q) return true;
     return (
@@ -125,7 +126,14 @@ function renderTable() {
         <div class="u-sub">${esc(u.role || '')}</div>
       </td>
       <td><span class="badge ${u.isAdmin ? 'badge-admin' : 'badge-user'}">${u.isAdmin ? 'ADMIN' : 'User'}</span></td>
-      <td>${u.hasFaceData ? '<span class="badge badge-face">Đã đăng ký</span>' : '<span class="u-sub">Chưa</span>'}</td>
+      <td>${u.hasFaceData ? `<span class="badge badge-face">Đã đăng ký (${u.faceDescriptors?.length || 0} mẫu)</span>` : '<span class="u-sub">Chưa</span>'}</td>
+      <td>${
+        u.faceConsentAt
+          ? `<span class="badge badge-consent">Đã đồng ý</span><div class="u-sub" style="margin-top:3px">${esc(fmtDate(u.faceConsentAt))}</div>`
+          : u.hasFaceData
+            ? '<span class="badge badge-legacy" title="Đăng ký trước khi áp dụng xác nhận đồng ý">Trước cập nhật</span>'
+            : '<span class="u-sub">Chưa</span>'
+      }</td>
       <td><span class="badge ${isLocked ? 'badge-locked' : 'badge-active'}">${isLocked ? 'Đã khóa' : 'Hoạt động'}</span></td>
       <td class="u-sub">${esc(fmtDate(u.lastLoginAt))}</td>
       <td>
@@ -150,9 +158,14 @@ function renderLogs() {
   }
   for (const log of allLogs) {
     const tr = document.createElement('tr');
+    const actBadge =
+      log.action === 'FACE_CONSENT_ENROLL' ? 'badge-consent' :
+      log.action === 'ACCOUNT_SELF_DELETED' || log.action === 'ADMIN_DELETE_USER' ? 'badge-admin' :
+      log.action === 'FACE_DATA_DELETED' || log.action === 'LOGIN_RATE_LIMITED' ? 'badge-locked' :
+      'badge-user';
     tr.innerHTML = `
       <td class="u-sub">${esc(fmtDate(log.at))}</td>
-      <td><span class="badge badge-user">${esc(log.action)}</span></td>
+      <td><span class="badge ${actBadge}">${esc(log.action)}</span></td>
       <td>${esc(log.actor)}</td>
       <td class="u-sub">${esc(log.detail)}</td>
     `;
@@ -223,13 +236,16 @@ tbody.addEventListener('click', async (e) => {
 
 // Export CSV
 $('btn-export-csv').addEventListener('click', () => {
-  const headers = ['ID', 'Họ tên', 'Email', 'Đơn vị', 'Vai trò', 'Quyền', 'Facial Authentication', 'Trạng thái', 'Ngày tạo', 'Đăng nhập gần nhất'];
+  const headers = ['ID', 'Họ tên', 'Email', 'Đơn vị', 'Vai trò', 'Quyền', 'Facial Authentication', 'Đồng ý thu thập dữ liệu mặt', 'Thời điểm đồng ý', 'Trạng thái', 'Ngày tạo', 'Đăng nhập gần nhất'];
   const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [headers.join(',')];
   for (const u of allUsers) {
     rows.push([
       u.id, u.fullName, u.email, u.organization, u.role,
-      u.isAdmin ? 'ADMIN' : 'User', u.hasFaceData ? 'Có' : 'Chưa',
+      u.isAdmin ? 'ADMIN' : 'User',
+      u.hasFaceData ? `Có (${u.faceDescriptors?.length || 0} mẫu)` : 'Chưa',
+      u.faceConsentAt ? 'Đã đồng ý' : (u.hasFaceData ? 'Trước cập nhật' : 'Chưa'),
+      u.faceConsentAt || '',
       u.status, u.createdAt, u.lastLoginAt || '',
     ].map(csvEsc).join(','));
   }
