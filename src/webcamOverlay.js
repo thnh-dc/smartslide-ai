@@ -96,13 +96,17 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
 
   const maxHands = Math.min(2, hands.length);
 
-  // Draw futuristic spatial association link: Face -> Neck -> Shoulder -> Hand Wrist (for verified owner)
+  // Draw futuristic spatial association link: Face -> Neck -> Shoulder -> Elbow (2-Bone IK) -> Hand Wrist
   if (verifiedFaceRect && confirmedSet.size > 0) {
     const f = verifiedFaceRect;
     const chinX = f.cx;
     const chinY = f.by;
     const neckX = f.cx;
     const neckY = Math.min(h - 4, f.by + f.h * 0.28);
+
+    // Anthropometric arm segment lengths relative to face height (upper arm L1, forearm L2)
+    const L1 = Math.max(24 * dpr, f.h * 1.45);
+    const L2 = Math.max(22 * dpr, f.h * 1.35);
 
     ctx.save();
     for (let hIdx = 0; hIdx < maxHands; hIdx++) {
@@ -113,7 +117,43 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
       const shX = Math.max(4, Math.min(w - 4, neckX + side * f.w * 0.85));
       const shY = Math.min(h - 4, f.by + f.h * 0.48);
 
-      // Dashed neon tech line: Face -> Neck -> Shoulder -> Wrist
+      // Solve Elbow position via 2-Bone Planar Inverse Kinematics (Law of Cosines)
+      // Gravity & anatomy bias: elbow naturally hangs downward (+Y) and slightly outward (side)
+      const dx = wristX - shX;
+      const dy = wristY - shY;
+      const dist = Math.hypot(dx, dy);
+      let elbowX;
+      let elbowY;
+
+      if (dist < Math.abs(L1 - L2) + 2) {
+        // Foreshortened arm pointing toward camera: drop elbow naturally below shoulder/wrist
+        elbowX = (shX + wristX) * 0.5 + side * f.w * 0.28;
+        elbowY = Math.max(shY, wristY) + f.h * 0.62;
+      } else if (dist >= L1 + L2) {
+        // Extended arm: subtle natural micro-bend at anatomical ratio L1 / (L1 + L2)
+        const t = L1 / (L1 + L2);
+        elbowX = shX + dx * t + side * f.w * 0.08;
+        elbowY = shY + dy * t + f.h * 0.14;
+      } else {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist);
+        const hBend = Math.min(Math.sqrt(Math.max(0, L1 * L1 - a * a)), f.h * 0.95);
+        // Two perpendicular candidates to Shoulder -> Wrist
+        const n1x = -uy, n1y = ux;
+        const n2x = uy, n2y = -ux;
+        // Pick the anatomically natural downward (+Y) and outward (side) elbow bend
+        const score1 = n1y * 1.35 + n1x * side * 0.55;
+        const score2 = n2y * 1.35 + n2x * side * 0.55;
+        const nx = score1 >= score2 ? n1x : n2x;
+        const ny = score1 >= score2 ? n1y : n2y;
+        elbowX = shX + ux * a + nx * hBend;
+        elbowY = shY + uy * a + ny * hBend;
+      }
+      elbowX = Math.max(4, Math.min(w - 4, elbowX));
+      elbowY = Math.max(4, Math.min(h - 4, elbowY));
+
+      // Dashed neon tech line: Face -> Neck -> Shoulder -> Elbow -> Wrist
       ctx.setLineDash([4 * dpr, 3 * dpr]);
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
       ctx.lineWidth = 1.15 * dpr;
@@ -123,15 +163,20 @@ export function drawHandSkeleton(canvas, hands, pose = 'none', confirmedIndices 
       ctx.moveTo(chinX, chinY);
       ctx.lineTo(neckX, neckY);
       ctx.lineTo(shX, shY);
+      ctx.lineTo(elbowX, elbowY);
       ctx.lineTo(wristX, wristY);
       ctx.stroke();
 
-      // Micro tech nodes at Neck & Shoulder
+      // Micro tech nodes at Neck, Shoulder & Elbow
       ctx.setLineDash([]);
       ctx.shadowBlur = 0;
-      for (const [nx, ny] of [[neckX, neckY], [shX, shY]]) {
+      for (const [nx, ny, radius] of [
+        [neckX, neckY, 2.4 * dpr],
+        [shX, shY, 2.5 * dpr],
+        [elbowX, elbowY, 2.8 * dpr],
+      ]) {
         ctx.beginPath();
-        ctx.arc(nx, ny, 2.4 * dpr, 0, Math.PI * 2);
+        ctx.arc(nx, ny, radius, 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
         ctx.fill();
         ctx.strokeStyle = '#34d399';

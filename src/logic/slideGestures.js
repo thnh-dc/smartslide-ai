@@ -149,10 +149,16 @@ export class SlideGestureController {
       //   - Hand #1 (closest owner hand) is auto-confirmed immediately.
       //   - Hand #2 MUST explicitly confirm with 3 fingers (index + middle + pinky, excluding thumb & ring) for 0.35s
       //     so a resting second hand never causes gesture conflicts!
+      // Spatial kinematic association: Face -> Neck -> Shoulder -> Elbow (upper+forearm reach) -> Wrist
       const bodyDist = (handCenter, faceBox) => {
-        const ax = faceBox.x + faceBox.w * 0.5;
-        const ay = Math.min(0.95, faceBox.y + faceBox.h * 1.55);
-        return Math.hypot((handCenter[0] - ax) * 1.45, (handCenter[1] - ay) * 0.75);
+        const faceCx = faceBox.x + faceBox.w * 0.5;
+        const side = handCenter[0] >= faceCx ? 1 : -1;
+        // Shoulder anchor on the matching side + natural elbow drop below shoulder
+        const shX = Math.max(0.02, Math.min(0.98, faceCx + side * faceBox.w * 0.65));
+        const shY = Math.min(0.95, faceBox.y + faceBox.h * 1.48);
+        const elbowY = Math.min(0.98, shY + faceBox.h * 0.65);
+        // Distance to upper-arm/elbow zone (anisotropic: horizontal separation weighs higher for side-by-side people)
+        return Math.hypot((handCenter[0] - shX) * 1.45, (handCenter[1] - elbowY) * 0.75);
       };
 
       // Filter hands belonging to the verified owner (ignore strangers)
