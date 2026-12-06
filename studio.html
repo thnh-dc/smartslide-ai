@@ -223,6 +223,17 @@
             <button type="button" id="btn-face-delete" class="btn btn-sm btn-ghost hidden">Xóa dữ liệu</button>
           </div>
         </div>
+        <details class="sp-danger" id="sp-delete-account-box">
+          <summary>Xóa tài khoản vĩnh viễn</summary>
+          <p class="sp-danger-desc">Thao tác này sẽ xóa vĩnh viễn tài khoản, thông tin cá nhân, toàn bộ dữ liệu sinh trắc học gương mặt (vector 128 chiều) và lịch sử bài thuyết trình lưu trên trình duyệt. Hành động không thể hoàn tác.</p>
+          <label style="margin-top:8px">
+            Nhập mật khẩu hiện tại để xác nhận xóa tài khoản
+            <input type="password" id="sp-delete-pw" placeholder="Nhập mật khẩu tài khoản..." autocomplete="current-password">
+          </label>
+          <div class="sp-actions" style="margin-top:8px">
+            <button type="button" id="btn-sp-delete-account" class="btn btn-sm btn-danger">Xóa tài khoản vĩnh viễn</button>
+          </div>
+        </details>
         <div class="sp-actions">
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
         </div>
@@ -261,6 +272,11 @@
       <label id="face-modal-pw-wrap" class="sp-form-label hidden" style="margin-top:8px">
         Mật khẩu tài khoản (bắt buộc khi cập nhật)
         <input type="password" id="face-modal-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
+      </label>
+
+      <label class="face-consent-box" for="face-modal-consent">
+        <input type="checkbox" id="face-modal-consent">
+        <span>Tôi đồng ý cho hệ thống SmartSlide thu thập và xử lý dữ liệu sinh trắc học gương mặt (chỉ lưu vector đặc trưng 128 chiều, không lưu ảnh mặt gốc) nhằm mục đích xác thực quyền điều khiển trình chiếu. Tôi hiểu rằng mình có quyền rút lại sự đồng ý và xóa dữ liệu này bất cứ lúc nào.</span>
       </label>
 
       <div class="sp-actions" style="margin-top:12px;gap:8px">

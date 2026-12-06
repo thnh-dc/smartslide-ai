@@ -1740,6 +1740,8 @@ html, body {
   position: relative;
   width: 100%;
   max-width: 480px;
+  max-height: 92vh;
+  overflow-y: auto;
   background: var(--panel);
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 16px;
@@ -1810,3 +1812,44 @@ html, body {
 }
 .sp-alert.ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
 .sp-alert.err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+.face-consent-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+.face-consent-box input[type="checkbox"] {
+  margin-top: 2px;
+  width: 15px;
+  height: 15px;
+  accent-color: #10b981;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.sp-danger {
+  background: rgba(127, 29, 29, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.sp-danger summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fca5a5;
+}
+.sp-danger-desc {
+  margin-top: 7px;
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #fecaca;
+}

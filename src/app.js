@@ -8,7 +8,7 @@ import { drawHandSkeleton } from './webcamOverlay.js';
 import { parsePptxFile } from './pptxParser.js';
 import { parsePdfFile } from './pdfParser.js';
 import { SlideEngine, TRANSITIONS } from './slideEngine.js';
-import { saveDeckToHistory, listDeckHistory, deleteDeckHistory } from './deckHistory.js';
+import { saveDeckToHistory, listDeckHistory, deleteDeckHistory, clearUserDeckHistory } from './deckHistory.js';
 import { FaceAuthEngine } from './faceAuth.js';
 
 // DOM refs
@@ -1064,11 +1064,21 @@ const faceThumbsEl = el('face-thumbs-row');
 const btnFaceCapture = el('btn-face-capture');
 const btnFaceConfirm = el('btn-face-confirm');
 const btnFaceResetShots = el('btn-face-reset-shots');
+const faceModalConsent = el('face-modal-consent');
 
 const FACE_MIN_SHOTS = 3;
 const FACE_MAX_SHOTS = 5;
 let faceEnrollStream = null;
 let faceCapturedShots = []; // [{ dataUrl, descriptor }]
+
+function updateFaceConfirmState() {
+  if (!btnFaceConfirm) return;
+  const enoughShots = faceCapturedShots.length >= FACE_MIN_SHOTS;
+  const consented = Boolean(faceModalConsent?.checked);
+  btnFaceConfirm.disabled = !(enoughShots && consented);
+}
+
+faceModalConsent?.addEventListener('change', updateFaceConfirmState);
 
 function setFaceModalAlert(text, type = 'err') {
   if (!faceModalMsg) return;
@@ -1086,10 +1096,10 @@ function renderFaceEnrollmentSlots() {
   if (faceCounterEl) {
     faceCounterEl.textContent = missing > 0
       ? `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (còn thiếu ${missing} ảnh)`
-      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ điều kiện xác nhận)`;
+      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ ảnh — hãy đánh dấu đồng ý bên dưới)`;
   }
   if (btnFaceCapture) btnFaceCapture.disabled = count >= FACE_MAX_SHOTS;
-  if (btnFaceConfirm) btnFaceConfirm.disabled = count < FACE_MIN_SHOTS;
+  updateFaceConfirmState();
 
   if (!faceThumbsEl) return;
   faceThumbsEl.innerHTML = '';
@@ -1125,6 +1135,7 @@ async function openFaceEnrollModal() {
   }
   el('face-modal-pw-wrap')?.classList.toggle('hidden', !alreadyHas);
   if (el('face-modal-pw')) el('face-modal-pw').value = el('sp-face-pw')?.value || '';
+  if (faceModalConsent) faceModalConsent.checked = false;
 
   renderFaceEnrollmentSlots();
   faceModal.classList.remove('hidden');
@@ -1211,6 +1222,10 @@ btnFaceCapture?.addEventListener('click', async () => {
 
 btnFaceConfirm?.addEventListener('click', async () => {
   if (faceCapturedShots.length < FACE_MIN_SHOTS) return;
+  if (!faceModalConsent?.checked) {
+    setFaceModalAlert('Vui lòng đánh dấu đồng ý cho phép hệ thống thu thập dữ liệu gương mặt trước khi xác nhận.', 'err');
+    return;
+  }
   const alreadyHas = Boolean(currentUser?.hasFaceData);
   const currentPassword = el('face-modal-pw')?.value || '';
   if (alreadyHas && !currentPassword) {
@@ -1226,7 +1241,7 @@ btnFaceConfirm?.addEventListener('click', async () => {
     const res = await fetch('/api/auth/face', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ descriptors, currentPassword }),
+      body: JSON.stringify({ descriptors, currentPassword, consentAccepted: true }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
@@ -1238,7 +1253,7 @@ btnFaceConfirm?.addEventListener('click', async () => {
     showToast(`Đã lưu ${descriptors.length} ảnh gương mặt vào tài khoản thành công.`);
   } catch (err) {
     setFaceModalAlert(err.message || String(err), 'err');
-    btnFaceConfirm.disabled = false;
+    updateFaceConfirmState();
   } finally {
     btnFaceConfirm.textContent = prevLabel;
   }
@@ -1287,6 +1302,48 @@ el('btn-face-delete')?.addEventListener('click', async () => {
   }
 });
 
+el('btn-sp-delete-account')?.addEventListener('click', async () => {
+  const msg = el('sp-msg');
+  const currentPassword = el('sp-delete-pw')?.value || '';
+  if (!currentPassword) {
+    if (msg) {
+      msg.textContent = 'Vui lòng nhập mật khẩu tài khoản để xác nhận xóa tài khoản.';
+      msg.className = 'sp-alert err';
+    }
+    return;
+  }
+  const ok = confirm(
+    'Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản này?\n\nToàn bộ thông tin cá nhân, dữ liệu sinh trắc học gương mặt và lịch sử thuyết trình sẽ bị xóa và không thể khôi phục.'
+  );
+  if (!ok) return;
+
+  const btn = el('btn-sp-delete-account');
+  btn.disabled = true;
+  const prevText = btn.textContent;
+  btn.textContent = 'Đang xóa...';
+  try {
+    const deletedUserId = currentUser?.id;
+    const res = await fetch('/api/auth/delete-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể xóa tài khoản.');
+    if (deletedUserId) await clearUserDeckHistory(deletedUserId);
+    alert('Tài khoản và toàn bộ dữ liệu cá nhân liên quan đã được xóa vĩnh viễn khỏi hệ thống.');
+    window.location.href = 'index.html';
+  } catch (err) {
+    if (msg) {
+      msg.textContent = err.message;
+      msg.className = 'sp-alert err';
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevText;
+  }
+});
+
 function openStudioProfile() {
   if (!currentUser) return;
   const modal = el('studio-profile-modal');
@@ -1303,6 +1360,12 @@ function openStudioProfile() {
   el('sp-bio').value = currentUser.bio || '';
   el('sp-cur-pw').value = '';
   el('sp-new-pw').value = '';
+  const delBox = el('sp-delete-account-box');
+  if (delBox) {
+    delBox.classList.toggle('hidden', Boolean(currentUser.isAdmin));
+    delBox.open = false;
+  }
+  if (el('sp-delete-pw')) el('sp-delete-pw').value = '';
   document.querySelectorAll('#sp-colors .sp-dot').forEach((d) => d.classList.toggle('active', d.dataset.color === spColor));
   modal.classList.remove('hidden');
   modal.setAttribute('aria-hidden', 'false');

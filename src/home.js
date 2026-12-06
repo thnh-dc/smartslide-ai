@@ -2,6 +2,7 @@
 // and interactive 3-5 photo Facial Authentication enrollment.
 
 import { FaceAuthEngine } from './faceAuth.js';
+import { clearUserDeckHistory } from './deckHistory.js';
 
 const $ = (id) => document.getElementById(id);
 const faceAuth = new FaceAuthEngine();
@@ -119,6 +120,12 @@ function openProfileModal() {
   });
   $('prof-studio-link')?.classList.toggle('hidden', Boolean(currentUser.isAdmin));
   $('home-face-box')?.classList.toggle('hidden', Boolean(currentUser.isAdmin));
+  const delBox = $('home-delete-account-box');
+  if (delBox) {
+    delBox.classList.toggle('hidden', Boolean(currentUser.isAdmin));
+    delBox.open = false;
+  }
+  if ($('home-delete-pw')) $('home-delete-pw').value = '';
   updateHomeFaceUI();
   showModal(profileModal);
 }
@@ -304,10 +311,20 @@ const homeFaceCounter = $('home-face-counter');
 const homeFaceThumbs = $('home-face-thumbs');
 const btnHomeFaceCapture = $('btn-home-face-capture');
 const btnHomeFaceConfirm = $('btn-home-face-confirm');
+const homeFaceConsent = $('home-face-consent');
 const FACE_MIN_SHOTS = 3;
 const FACE_MAX_SHOTS = 5;
 let homeFaceStream = null;
 let homeFaceShots = [];
+
+function updateHomeFaceConfirmState() {
+  if (!btnHomeFaceConfirm) return;
+  const enoughShots = homeFaceShots.length >= FACE_MIN_SHOTS;
+  const consented = Boolean(homeFaceConsent?.checked);
+  btnHomeFaceConfirm.disabled = !(enoughShots && consented);
+}
+
+homeFaceConsent?.addEventListener('change', updateHomeFaceConfirmState);
 
 function setHomeFaceAlert(text, type = 'error') {
   if (!homeFaceMsg) return;
@@ -322,10 +339,10 @@ function renderHomeFaceSlots() {
   if (homeFaceCounter) {
     homeFaceCounter.textContent = missing > 0
       ? `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (còn thiếu ${missing} ảnh)`
-      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ điều kiện xác nhận)`;
+      : `Đã chụp: ${count} / ${FACE_MAX_SHOTS} ảnh (đủ ảnh — hãy đánh dấu đồng ý bên dưới)`;
   }
   if (btnHomeFaceCapture) btnHomeFaceCapture.disabled = count >= FACE_MAX_SHOTS;
-  if (btnHomeFaceConfirm) btnHomeFaceConfirm.disabled = count < FACE_MIN_SHOTS;
+  updateHomeFaceConfirmState();
 
   if (!homeFaceThumbs) return;
   homeFaceThumbs.innerHTML = '';
@@ -359,6 +376,7 @@ async function openHomeFaceModal() {
   }
   $('home-face-modal-pw-wrap')?.classList.toggle('hidden', !alreadyHas);
   if ($('home-face-modal-pw')) $('home-face-modal-pw').value = $('home-face-pw')?.value || '';
+  if (homeFaceConsent) homeFaceConsent.checked = false;
 
   renderHomeFaceSlots();
   showModal(homeFaceModal);
@@ -434,6 +452,10 @@ btnHomeFaceCapture?.addEventListener('click', async () => {
 
 btnHomeFaceConfirm?.addEventListener('click', async () => {
   if (homeFaceShots.length < FACE_MIN_SHOTS) return;
+  if (!homeFaceConsent?.checked) {
+    setHomeFaceAlert('Vui lòng đánh dấu đồng ý cho phép hệ thống thu thập dữ liệu gương mặt trước khi xác nhận.', 'error');
+    return;
+  }
   const alreadyHas = Boolean(currentUser?.hasFaceData);
   const currentPassword = $('home-face-modal-pw')?.value || '';
   if (alreadyHas && !currentPassword) {
@@ -447,7 +469,11 @@ btnHomeFaceConfirm?.addEventListener('click', async () => {
     const res = await fetch('/api/auth/face', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ descriptors: homeFaceShots.map((s) => s.descriptor), currentPassword }),
+      body: JSON.stringify({
+        descriptors: homeFaceShots.map((s) => s.descriptor),
+        currentPassword,
+        consentAccepted: true,
+      }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Không thể lưu dữ liệu gương mặt.');
@@ -458,7 +484,7 @@ btnHomeFaceConfirm?.addEventListener('click', async () => {
     profileMsg.className = 'form-alert success';
   } catch (err) {
     setHomeFaceAlert(err.message || String(err), 'error');
-    btnHomeFaceConfirm.disabled = false;
+    updateHomeFaceConfirmState();
   } finally {
     btnHomeFaceConfirm.textContent = prev;
   }
@@ -488,6 +514,45 @@ $('btn-home-face-delete')?.addEventListener('click', async () => {
   } catch (err) {
     profileMsg.textContent = err.message;
     profileMsg.className = 'form-alert error';
+  }
+});
+
+$('btn-home-delete-account')?.addEventListener('click', async () => {
+  const currentPassword = $('home-delete-pw')?.value || '';
+  if (!currentPassword) {
+    profileMsg.textContent = 'Vui lòng nhập mật khẩu tài khoản để xác nhận xóa tài khoản.';
+    profileMsg.className = 'form-alert error';
+    return;
+  }
+  const ok = confirm(
+    'Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản này?\n\nToàn bộ thông tin cá nhân, dữ liệu sinh trắc học gương mặt và lịch sử thuyết trình sẽ bị xóa và không thể khôi phục.'
+  );
+  if (!ok) return;
+
+  const btn = $('btn-home-delete-account');
+  btn.disabled = true;
+  const prevText = btn.textContent;
+  btn.textContent = 'Đang xóa...';
+  try {
+    const deletedUserId = currentUser?.id;
+    const res = await fetch('/api/auth/delete-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Không thể xóa tài khoản.');
+    if (deletedUserId) await clearUserDeckHistory(deletedUserId);
+    currentUser = null;
+    hideModal(profileModal);
+    renderAuthState();
+    alert('Tài khoản và toàn bộ dữ liệu cá nhân liên quan đã được xóa vĩnh viễn khỏi hệ thống.');
+  } catch (err) {
+    profileMsg.textContent = err.message;
+    profileMsg.className = 'form-alert error';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevText;
   }
 });
 

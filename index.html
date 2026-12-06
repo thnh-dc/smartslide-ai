@@ -442,6 +442,18 @@
           </div>
         </div>
 
+        <details class="danger-zone" id="home-delete-account-box">
+          <summary>Xóa tài khoản vĩnh viễn</summary>
+          <p class="danger-desc">Thao tác này sẽ xóa vĩnh viễn tài khoản, thông tin cá nhân, toàn bộ dữ liệu sinh trắc học gương mặt (vector 128 chiều) và lịch sử bài thuyết trình lưu trên trình duyệt. Hành động không thể hoàn tác.</p>
+          <div class="field" style="margin-top:8px">
+            <label for="home-delete-pw">Nhập mật khẩu hiện tại để xác nhận xóa tài khoản</label>
+            <input type="password" id="home-delete-pw" placeholder="Nhập mật khẩu tài khoản..." autocomplete="current-password">
+          </div>
+          <div class="danger-actions">
+            <button type="button" id="btn-home-delete-account" class="btn btn-danger btn-sm">Xóa tài khoản vĩnh viễn</button>
+          </div>
+        </details>
+
         <div class="profile-actions">
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
           <a href="studio.html" id="prof-studio-link" class="btn btn-accent">Vào trình chiếu</a>
@@ -482,6 +494,11 @@
         <label for="home-face-modal-pw">Mật khẩu tài khoản (bắt buộc khi cập nhật)</label>
         <input type="password" id="home-face-modal-pw" placeholder="Nhập mật khẩu để xác nhận..." autocomplete="current-password">
       </div>
+
+      <label class="consent-box" for="home-face-consent">
+        <input type="checkbox" id="home-face-consent">
+        <span>Tôi đồng ý cho hệ thống SmartSlide thu thập và xử lý dữ liệu sinh trắc học gương mặt (chỉ lưu vector đặc trưng 128 chiều, không lưu ảnh mặt gốc) nhằm mục đích xác thực quyền điều khiển trình chiếu. Tôi hiểu rằng mình có quyền rút lại sự đồng ý và xóa dữ liệu này bất cứ lúc nào.</span>
+      </label>
 
       <div class="profile-actions" style="margin-top:14px">
         <button type="button" id="btn-cancel-home-face" class="btn btn-ghost">Quay lại</button>

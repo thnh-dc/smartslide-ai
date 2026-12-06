@@ -81,3 +81,19 @@ export async function deleteDeckHistory(id) {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+export async function clearUserDeckHistory(userId) {
+  if (!userId) return;
+  try {
+    const items = await listDeckHistory(userId);
+    if (!items.length) return;
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const st = tx.objectStore(STORE);
+      for (const item of items) st.delete(item.id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch { /* non-fatal */ }
+}
