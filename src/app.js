@@ -654,12 +654,13 @@ function runTrackingLoop() {
                   lockedFaceRawBox = boxes[matchIdx];
                   faceLockedLostSince = null;
                   faceVerified = true;
-                  lastFacesInfo = boxes.map((b, i) => ({
-                    box: b,
-                    scorePct: i === matchIdx ? faceScorePct : 0,
-                    verified: i === matchIdx,
-                    label: i === matchIdx ? (currentUser?.fullName || 'CHỦ TK') : 'Người khác',
-                  }));
+                  // Locked mode: display ONLY the single verified owner's green frame (no red boxes for anyone else)
+                  lastFacesInfo = [{
+                    box: lockedFaceRawBox,
+                    scorePct: faceScorePct,
+                    verified: true,
+                    label: currentUser?.fullName || 'CHỦ TK',
+                  }];
                   const ob = lockedFaceRawBox;
                   lastOwnerMirroredBox = { x: 1 - (ob.x + ob.w), y: ob.y, w: ob.w, h: ob.h };
                   lastOtherMirroredBoxes = boxes
@@ -703,6 +704,7 @@ function runTrackingLoop() {
                       lastFacesInfo = [];
                       lastOwnerMirroredBox = null;
                       lastOtherMirroredBoxes = [];
+                      gestures.reset();
                     }
                   }
                 }
@@ -724,16 +726,18 @@ function runTrackingLoop() {
                   if (r !== bestOwner) r.verified = false;
                 }
 
-                lastFacesInfo = results;
                 faceScorePct = bestOwner ? bestOwner.scorePct : bestScore;
                 if (bestOwner) {
                   faceLocked = true;
                   faceVerified = true;
                   lockedFaceRawBox = bestOwner.box;
                   faceLockedLostSince = null;
+                  // Immediately show ONLY the single locked green frame
+                  lastFacesInfo = [bestOwner];
                   const b = bestOwner.box;
                   lastOwnerMirroredBox = { x: 1 - (b.x + b.w), y: b.y, w: b.w, h: b.h };
                 } else {
+                  lastFacesInfo = results;
                   faceVerified = false;
                   lastOwnerMirroredBox = null;
                 }
