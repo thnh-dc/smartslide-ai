@@ -38,8 +38,10 @@ const FIST_HOLD_S = 0.45;
 const FOUR_HOLD_S = 0.65;
 const FOUR_MAX_MOVE = 0.055;    // hand must stay still while holding 4 fingers
 const MOTION_GRACE_S = 0.22;    // keeps drawing/laser/eraser continuous through fast-motion blur
-const LOST_GRACE_S = 0.25;
+const LOST_GRACE_S = 0.30;
 const MAX_TRACK_DIST = 0.35;
+const LOCK_TRACK_DIST = 0.22;   // tight tracking radius for locked primary hand so it never jumps to the other hand
+const REACQUIRE_DIST = 0.18;    // even tighter when recovering from a brief lost frame
 
 // Speed-adaptive EMA: steady when still (alpha ~0.35), ultra-responsive when moving fast (alpha up to 0.80)
 function adaptiveSmooth(cur, target, minA = 0.34, maxA = 0.80) {
@@ -131,7 +133,7 @@ export class SlideGestureController {
     let eraser = { active: false, x: this._eraserX, y: this._eraserY };
     let zoom = null;
     let badge = faceVerified
-      ? 'Facial Authentication đã xác thực — Đưa tay để điều khiển ngay'
+      ? 'Facial Authentication đã xác thực — Xòe 5 ngón tay để khóa tay điều khiển'
       : 'Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
     let holdProgress = 0;
     let pose = NONE;
@@ -146,9 +148,10 @@ export class SlideGestureController {
 
     if (faceVerified) {
       // Face verified >= 65%:
-      //   - Hand #1 (closest owner hand) is auto-confirmed immediately.
-      //   - Hand #2 MUST explicitly confirm with 3 fingers (index + middle + pinky, excluding thumb & ring) for 0.35s
-      //     so a resting second hand never causes gesture conflicts!
+      //   - Do NOT auto-lock arbitrary hands entering the frame.
+      //   - Hand #1 locks IMMEDIATELY only when an owner hand raises an OPEN 5-finger palm toward the webcam,
+      //     and stays strictly locked to that exact hand until it leaves the frame (prevents jumping between hands).
+      //   - Hand #2 MUST explicitly confirm with 3 fingers (index + middle + ring) for 0.35s.
       // Spatial kinematic association: Face -> Neck -> Shoulder -> Elbow (upper+forearm reach) -> Wrist
       const bodyDist = (handCenter, faceBox) => {
         const faceCx = faceBox.x + faceBox.w * 0.5;
@@ -182,35 +185,61 @@ export class SlideGestureController {
       }
       ownerHandCandidates.sort((a, b) => a.dOwner - b.dOwner);
 
-      // 1) Match existing locked hands (keeps Hand #1 & Hand #2 identity stable across frames)
+      // 1) Strictly match existing locked hands using closest-pair tracking so Hand #1 never jumps to the other hand
       const survivingLocked = [];
-      for (const lh of this.lockedHands) {
-        let bestIdx = -1;
-        let bestD = MAX_TRACK_DIST;
+      const lockPairs = [];
+      for (let li = 0; li < this.lockedHands.length; li++) {
+        const lh = this.lockedHands[li];
+        const maxDist = lh.lostSince !== null ? REACQUIRE_DIST : LOCK_TRACK_DIST;
         for (const cand of ownerHandCandidates) {
-          if (usedListIdx.has(cand.idx)) continue;
           const d = dist2(centers[cand.idx], lh.pos);
-          if (d < bestD) { bestD = d; bestIdx = cand.idx; }
+          if (d < maxDist) lockPairs.push({ li, ci: cand.idx, d });
         }
-        if (bestIdx !== -1) {
-          usedListIdx.add(bestIdx);
-          lh.pos = centers[bestIdx];
+      }
+      lockPairs.sort((a, b) => a.d - b.d);
+      const matchedLock = new Map();
+      for (const pair of lockPairs) {
+        if (matchedLock.has(pair.li) || usedListIdx.has(pair.ci)) continue;
+        matchedLock.set(pair.li, pair.ci);
+        usedListIdx.add(pair.ci);
+      }
+
+      for (let li = 0; li < this.lockedHands.length; li++) {
+        const lh = this.lockedHands[li];
+        if (matchedLock.has(li)) {
+          const ci = matchedLock.get(li);
+          lh.pos = centers[ci];
           lh.lostSince = null;
           survivingLocked.push(lh);
-          confirmedIndices.push(bestIdx);
+          confirmedIndices.push(ci);
         } else {
           if (lh.lostSince === null) lh.lostSince = t;
-          if (t - lh.lostSince < LOST_GRACE_S) survivingLocked.push(lh);
+          if (t - lh.lostSince < LOST_GRACE_S) {
+            survivingLocked.push(lh);
+          } else {
+            events.push({ type: 'handUnlocked', remaining: survivingLocked.length });
+          }
         }
       }
       this.lockedHands = survivingLocked;
 
-      // 2) Auto-confirm Hand #1 if no hand is locked yet
+      // 2) Lock Hand #1 IMMEDIATELY only when an owner hand shows an OPEN 5-finger palm toward the webcam
       if (this.lockedHands.length === 0 && ownerHandCandidates.length > 0) {
-        const firstIdx = ownerHandCandidates[0].idx;
-        this.lockedHands.push({ pos: centers[firstIdx], lostSince: null });
-        confirmedIndices.push(firstIdx);
-        usedListIdx.add(firstIdx);
+        let openIdx = -1;
+        for (const cand of ownerHandCandidates) {
+          if (usedListIdx.has(cand.idx)) continue;
+          if (classify(list[cand.idx], this.profile) === OPEN) {
+            openIdx = cand.idx;
+            break;
+          }
+        }
+        if (openIdx !== -1) {
+          this.lockedHands.push({ pos: centers[openIdx], lostSince: null });
+          confirmedIndices.push(openIdx);
+          usedListIdx.add(openIdx);
+          this._navCooldownUntil = t + 0.35;
+          events.push({ type: 'handLocked', count: 1, source: 'open-palm' });
+        }
       }
 
       // 3) Require 3-finger confirmation (index + middle + ring, excluding thumb & pinky) for Hand #2
@@ -336,9 +365,13 @@ export class SlideGestureController {
         badge = `🤟 Giữ 3 ngón xác nhận tay #1... (${Math.round(armingProgress * 100)}%)`;
         return { events, laser, peace, pinky, zoom, badge, pose: 'arming', holdProgress: armingProgress, confirmedIndices, armingIndex };
       }
-      badge = list.length > 0
-        ? '🔒 Chưa xác nhận — Giơ 3 ngón 0.35s để điều khiển'
-        : '🔒 Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
+      if (faceVerified) {
+        badge = 'Facial Authentication đã xác thực — Xòe 5 ngón tay hướng về camera để khóa tay chính';
+      } else {
+        badge = list.length > 0
+          ? '🔒 Chưa xác nhận — Giơ 3 ngón 0.35s để điều khiển'
+          : '🔒 Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
+      }
       return { events, laser, peace, pinky, zoom, badge, pose: NONE, holdProgress: 0, confirmedIndices, armingIndex };
     }
 
