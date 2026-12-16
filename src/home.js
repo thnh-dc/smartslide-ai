@@ -317,4 +317,57 @@ async function init() {
   }
 }
 
+// --- Repeatable Scroll Reveal (blur -> clear every time user scrolls in/out) ---
+(function initScrollReveal() {
+  const groups = [
+    '.hero-copy, .hero-visual',
+    '.trust-item',
+    '.section-head',
+    '.f-card',
+    '.g-pill',
+    '.hdmi-card',
+    '.footer-inner',
+  ];
+
+  const targets = [];
+  for (const selector of groups) {
+    const nodes = document.querySelectorAll(selector);
+    nodes.forEach((node, idx) => {
+      node.classList.add('scroll-reveal');
+      // Subtle stagger delay for cards inside grids
+      const delayMs = selector === '.section-head' || selector === '.footer-inner'
+        ? 0
+        : (idx % 4) * 75;
+      node.style.transitionDelay = `${delayMs}ms`;
+      targets.push(node);
+    });
+  }
+
+  if (!targets.length) return;
+
+  if (!('IntersectionObserver' in window)) {
+    targets.forEach((el) => el.classList.add('is-visible'));
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+        } else {
+          // Reset when scrolled out of view so the reveal replays on every pass
+          entry.target.classList.remove('is-visible');
+        }
+      }
+    },
+    {
+      threshold: 0.12,
+      rootMargin: '0px 0px -36px 0px',
+    }
+  );
+
+  targets.forEach((el) => observer.observe(el));
+})();
+
 init();
