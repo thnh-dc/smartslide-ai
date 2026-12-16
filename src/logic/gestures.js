@@ -45,15 +45,18 @@ export function classify(lm, profile = STANDARD) {
   const thumbOut = thumbToPinky > Math.min(profile.openThumbRatio, 0.90);
   // FOUR requires thumb clearly folded INWARD across the palm (closer to pinky base than thumb MCP)
   const thumbTucked = thumbToPinky < 0.68 && thumbToRing < 0.55 && thumbToPinky < thumbMcpToPinky * 0.92;
-  // OK gesture: thumb tip (4) & index tip (8) touching, other 3 fingers (middle, ring, pinky) extended
-  const thumbIndexPinch = d(lm[THUMB_TIP], lm[8]) / scale < 0.42;
-  if (thumbIndexPinch && ext[1] && ext[2] && ext[3]) return OK;
+  // OK gesture: thumb tip (4) & index tip (8) clearly pinched into a ring, middle tip well separated from thumb,
+  // and 3 other fingers (middle, ring, pinky) clearly extended (prevents side-angled pointing from triggering OK)
+  const thumbIndexPinch = d(lm[THUMB_TIP], lm[8]) / scale < 0.34;
+  const thumbMiddleApart = d(lm[THUMB_TIP], lm[12]) / scale > 0.55;
+  const indexCurvedForOk = d(lm[8], lm[WRIST]) < d(lm[6], lm[WRIST]) * 1.42;
+  if (thumbIndexPinch && thumbMiddleApart && indexCurvedForOk && ext[1] && ext[2] && ext[3]) return OK;
 
-  // Horizontal LIKE (thumb pointing sideways, 4 fingers curled)
+  // Horizontal LIKE (thumb pointing clearly sideways, all 4 fingers tightly curled)
   const thumbToIndexBase = d(lm[THUMB_TIP], lm[5]) / scale;
   const thumbDx = Math.abs(lm[THUMB_TIP][0] - lm[2][0]);
   const thumbDy = Math.abs(lm[THUMB_TIP][1] - lm[2][1]);
-  if (curled.every(Boolean) && thumbToPinky > 0.92 && thumbToIndexBase > 0.50 && thumbDx > thumbDy * 1.1) {
+  if (curled.every(Boolean) && thumbToPinky > 0.96 && thumbToIndexBase > 0.56 && thumbDx > thumbDy * 1.25) {
     return THUMB_SIDE;
   }
 

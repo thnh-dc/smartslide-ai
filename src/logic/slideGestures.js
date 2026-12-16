@@ -34,7 +34,8 @@ const MIDDLE_TIP = 12;
 const PINKY_TIP = 20;
 const CONFIRM_HOLD_S = 0.35;
 const OPEN_LOCK_HOLD_S = 0.25;  // hold open 5-finger palm steadily for 0.25s to lock primary hand (eliminates accidental 1-frame triggers)
-const NAV_HOLD_S = 0.30;        // OK (next) & horizontal LIKE (prev) hold time
+const NAV_HOLD_S = 0.45;        // OK (next) & horizontal LIKE (prev) steady hold time
+const NAV_MAX_MOVE = 0.065;     // hand must stay still while holding OK / LIKE so natural gesturing never triggers slide change
 const FIST_HOLD_S = 0.45;
 const FOUR_HOLD_S = 0.65;
 const FOUR_MAX_MOVE = 0.055;    // hand must stay still while holding 4 fingers
@@ -72,8 +73,10 @@ export class SlideGestureController {
     // Navigation cooldown & static hold timers
     this._navCooldownUntil = 0;
     this._okSince = null;
+    this._okStartPos = null;
     this._okFired = false;
     this._likeSince = null;
+    this._likeStartPos = null;
     this._likeFired = false;
     this._fistSince = null;
     this._fistFired = false;
@@ -108,8 +111,10 @@ export class SlideGestureController {
 
   _clearGestureTimers() {
     this._okSince = null;
+    this._okStartPos = null;
     this._okFired = false;
     this._likeSince = null;
+    this._likeStartPos = null;
     this._likeFired = false;
     this._fistSince = null;
     this._fistFired = false;
@@ -614,53 +619,63 @@ export class SlideGestureController {
       this._eraserInit = false;
     }
 
-    // Snap detection -> Next slide + burst
-    if (this.snap.update(lm, t)) {
-      events.push({ type: 'next', source: 'snap', burst: true });
-      this._swipeCooldownUntil = t + 0.7;
-      badge = '🫰 Búng tay → Slide tiếp';
-      return { events, laser, peace, pinky, eraser, zoom, badge, pose: 'snap', holdProgress: 0, confirmedIndices, armingIndex };
-    }
+    // NOTE: SnapDetector disabled for slide navigation because side-angled pointing/gesturing at 1m+
+    // frequently creates brief thumb-middle 2D overlap that falsely fires slide changes.
+    // Slide navigation strictly uses deliberate, stationary OK (next) and horizontal LIKE (prev).
 
-    // OK gesture (thumb + index pinched, 3 other fingers up) -> Next slide
+    // OK gesture (thumb + index pinched into ring, 3 other fingers up, held STILL for 0.45s) -> Next slide
     if (stablePose === OK) {
+      const curPos = centers[primaryIdx];
       if (this._okSince === null) {
         this._okSince = t;
+        this._okStartPos = curPos;
         this._okFired = false;
+      } else if (this._okStartPos && dist2(curPos, this._okStartPos) > NAV_MAX_MOVE) {
+        // Hand is waving/gesturing -> reset hold timer so talking with hands never changes slides
+        this._okSince = t;
+        this._okStartPos = curPos;
       }
       const held = t - this._okSince;
       holdProgress = clamp01(held / NAV_HOLD_S);
-      badge = this._okFired ? 'OK → Đã chuyển slide tiếp' : 'Giữ OK để chuyển slide tiếp...';
+      badge = this._okFired ? 'OK → Đã chuyển slide tiếp' : 'Giữ yên OK để chuyển slide tiếp...';
       if (!this._okFired && held >= NAV_HOLD_S && t >= this._navCooldownUntil) {
         this._okFired = true;
-        this._navCooldownUntil = t + 0.75;
+        this._navCooldownUntil = t + 0.95;
         events.push({ type: 'next', source: 'ok' });
       }
       this._likeSince = null;
+      this._likeStartPos = null;
       this._likeFired = false;
       return { events, laser, peace, pinky, eraser, zoom, badge, pose: OK, holdProgress, confirmedIndices, armingIndex };
     } else {
       this._okSince = null;
+      this._okStartPos = null;
       this._okFired = false;
     }
 
-    // Horizontal LIKE gesture (thumb pointing sideways, 4 fingers curled) -> Previous slide
+    // Horizontal LIKE gesture (thumb pointing sideways, 4 fingers curled, held STILL for 0.45s) -> Previous slide
     if (stablePose === THUMB_SIDE) {
+      const curPos = centers[primaryIdx];
       if (this._likeSince === null) {
         this._likeSince = t;
+        this._likeStartPos = curPos;
         this._likeFired = false;
+      } else if (this._likeStartPos && dist2(curPos, this._likeStartPos) > NAV_MAX_MOVE) {
+        this._likeSince = t;
+        this._likeStartPos = curPos;
       }
       const held = t - this._likeSince;
       holdProgress = clamp01(held / NAV_HOLD_S);
-      badge = this._likeFired ? 'LIKE ngang → Đã quay lại slide trước' : 'Giữ LIKE ngang để quay lại slide trước...';
+      badge = this._likeFired ? 'LIKE ngang → Đã quay lại slide trước' : 'Giữ yên LIKE ngang để quay lại slide trước...';
       if (!this._likeFired && held >= NAV_HOLD_S && t >= this._navCooldownUntil) {
         this._likeFired = true;
-        this._navCooldownUntil = t + 0.75;
+        this._navCooldownUntil = t + 0.95;
         events.push({ type: 'prev', source: 'like-side' });
       }
       return { events, laser, peace, pinky, eraser, zoom, badge, pose: THUMB_SIDE, holdProgress, confirmedIndices, armingIndex };
     } else {
       this._likeSince = null;
+      this._likeStartPos = null;
       this._likeFired = false;
     }
 
