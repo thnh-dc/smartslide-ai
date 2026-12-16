@@ -33,12 +33,13 @@ const INDEX_TIP = 8;
 const MIDDLE_TIP = 12;
 const PINKY_TIP = 20;
 const CONFIRM_HOLD_S = 0.35;
+const OPEN_LOCK_HOLD_S = 0.25;  // hold open 5-finger palm steadily for 0.25s to lock primary hand (eliminates accidental 1-frame triggers)
 const NAV_HOLD_S = 0.30;        // OK (next) & horizontal LIKE (prev) hold time
 const FIST_HOLD_S = 0.45;
 const FOUR_HOLD_S = 0.65;
 const FOUR_MAX_MOVE = 0.055;    // hand must stay still while holding 4 fingers
 const MOTION_GRACE_S = 0.22;    // keeps drawing/laser/eraser continuous through fast-motion blur
-const LOST_GRACE_S = 0.30;
+const LOST_GRACE_S = 0.40;
 const MAX_TRACK_DIST = 0.35;
 const LOCK_TRACK_DIST = 0.22;   // tight tracking radius for locked primary hand so it never jumps to the other hand
 const REACQUIRE_DIST = 0.18;    // even tighter when recovering from a brief lost frame
@@ -185,13 +186,17 @@ export class SlideGestureController {
       }
       ownerHandCandidates.sort((a, b) => a.dOwner - b.dOwner);
 
-      // 1) Strictly match existing locked hands using closest-pair tracking so Hand #1 never jumps to the other hand
+      // 1) Strictly match existing locked hands by BOTH handedness (Left/Right) AND closest distance
+      //    so Hand #1 NEVER jumps or swaps to the other hand even when both hands are in frame!
       const survivingLocked = [];
       const lockPairs = [];
       for (let li = 0; li < this.lockedHands.length; li++) {
         const lh = this.lockedHands[li];
         const maxDist = lh.lostSince !== null ? REACQUIRE_DIST : LOCK_TRACK_DIST;
         for (const cand of ownerHandCandidates) {
+          const candLabel = list[cand.idx]._handLabel || '';
+          // Hard anatomical lock: never match a locked Left hand to a Right hand (or vice versa)
+          if (lh.handLabel && candLabel && lh.handLabel !== candLabel) continue;
           const d = dist2(centers[cand.idx], lh.pos);
           if (d < maxDist) lockPairs.push({ li, ci: cand.idx, d });
         }
@@ -209,6 +214,7 @@ export class SlideGestureController {
         if (matchedLock.has(li)) {
           const ci = matchedLock.get(li);
           lh.pos = centers[ci];
+          if (!lh.handLabel && list[ci]._handLabel) lh.handLabel = list[ci]._handLabel;
           lh.lostSince = null;
           survivingLocked.push(lh);
           confirmedIndices.push(ci);
@@ -223,7 +229,7 @@ export class SlideGestureController {
       }
       this.lockedHands = survivingLocked;
 
-      // 2) Lock Hand #1 IMMEDIATELY only when an owner hand shows an OPEN 5-finger palm toward the webcam
+      // 2) Lock Hand #1 when an owner hand steadily holds an OPEN 5-finger palm for 0.25s
       if (this.lockedHands.length === 0 && ownerHandCandidates.length > 0) {
         let openIdx = -1;
         for (const cand of ownerHandCandidates) {
@@ -234,12 +240,35 @@ export class SlideGestureController {
           }
         }
         if (openIdx !== -1) {
-          this.lockedHands.push({ pos: centers[openIdx], lostSince: null });
-          confirmedIndices.push(openIdx);
-          usedListIdx.add(openIdx);
-          this._navCooldownUntil = t + 0.35;
-          events.push({ type: 'handLocked', count: 1, source: 'open-palm' });
+          const c = centers[openIdx];
+          if (this._armingSince === null || (this._armingPos && dist2(c, this._armingPos) > 0.12)) {
+            this._armingSince = t;
+          }
+          this._armingPos = c;
+          armingIndex = openIdx;
+          const held = t - this._armingSince;
+          armingProgress = clamp01(held / OPEN_LOCK_HOLD_S);
+          if (held >= OPEN_LOCK_HOLD_S) {
+            this.lockedHands.push({
+              pos: c,
+              handLabel: list[openIdx]._handLabel || '',
+              lostSince: null,
+            });
+            confirmedIndices.push(openIdx);
+            usedListIdx.add(openIdx);
+            this._armingSince = null;
+            this._armingPos = null;
+            armingIndex = -1;
+            this._navCooldownUntil = t + 0.40;
+            events.push({ type: 'handLocked', count: 1, source: 'open-palm' });
+          }
+        } else {
+          this._armingSince = null;
+          this._armingPos = null;
         }
+      } else if (this.lockedHands.length === 0) {
+        this._armingSince = null;
+        this._armingPos = null;
       }
 
       // 3) Require 3-finger confirmation (index + middle + ring, excluding thumb & pinky) for Hand #2
@@ -263,7 +292,11 @@ export class SlideGestureController {
           const held = t - this._armingSince;
           armingProgress = clamp01(held / CONFIRM_HOLD_S);
           if (held >= CONFIRM_HOLD_S) {
-            this.lockedHands.push({ pos: c, lostSince: null });
+            this.lockedHands.push({
+              pos: c,
+              handLabel: list[cand2]._handLabel || '',
+              lostSince: null,
+            });
             confirmedIndices.push(cand2);
             usedListIdx.add(cand2);
             this._armingSince = null;
@@ -276,7 +309,7 @@ export class SlideGestureController {
           this._armingSince = null;
           this._armingPos = null;
         }
-      } else {
+      } else if (this.lockedHands.length >= 2) {
         this._armingSince = null;
         this._armingPos = null;
       }
@@ -362,7 +395,9 @@ export class SlideGestureController {
       this.debouncer.update(NONE);
       this.snap.update(null, t);
       if (armingIndex !== -1) {
-        badge = `🤟 Giữ 3 ngón xác nhận tay #1... (${Math.round(armingProgress * 100)}%)`;
+        badge = faceVerified
+          ? `Giữ xòe 5 ngón khóa tay chính... (${Math.round(armingProgress * 100)}%)`
+          : `🤟 Giữ 3 ngón xác nhận tay #1... (${Math.round(armingProgress * 100)}%)`;
         return { events, laser, peace, pinky, zoom, badge, pose: 'arming', holdProgress: armingProgress, confirmedIndices, armingIndex };
       }
       if (faceVerified) {

@@ -33,7 +33,7 @@ export class HandCamera {
     const make = (delegate) => HandLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: MODEL, delegate },
       runningMode: 'VIDEO', numHands: 2,
-      minHandDetectionConfidence: 0.25, minHandPresenceConfidence: 0.25, minTrackingConfidence: 0.25,
+      minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45,
     });
     try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; }
     catch (e) { console.warn('GPU delegate failed, falling back to CPU', e); this.landmarker = await make('CPU'); this.delegate = 'CPU'; }
@@ -55,7 +55,13 @@ export class HandCamera {
     this.frames++; this._n++;
     const now = performance.now();
     if (now - this._t > 1000) { this.fps = (this._n * 1000) / (now - this._t); this._n = 0; this._t = now; }
-    return (res.landmarks || []).map((lm) => lm.map((p) => [1 - p.x, p.y]));   // mirror x: selfie view
+    return (res.landmarks || []).map((lm, i) => {
+      const pts = lm.map((p) => [1 - p.x, p.y]);   // mirror x: selfie view
+      const handed = res.handedness?.[i]?.[0];
+      pts._handLabel = handed?.categoryName || ''; // 'Left' | 'Right'
+      pts._handScore = handed?.score || 0;
+      return pts;
+    });
   }
 
   stop() {
