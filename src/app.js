@@ -945,11 +945,7 @@ function runTrackingLoop() {
       // Discrete slide events
       for (const ev of res.events) {
         if (ev.type === 'handLocked') {
-          showToast(
-            ev.source === 'open-palm'
-              ? 'Đã khóa bàn tay chính điều khiển slide (5 ngón)'
-              : `Đã xác nhận bàn tay điều khiển #${ev.count}!`
-          );
+          showToast(`Đã xác nhận bàn tay điều khiển #${ev.count}!`);
         } else if (ev.type === 'handUnlocked') {
           resetPeaceInteraction();
           if (pinkyWasDrawing) { engine.boardEndStroke(); pinkyWasDrawing = false; }
@@ -957,7 +953,7 @@ function runTrackingLoop() {
             ev.remaining > 0
               ? '1 bàn tay đã rời khung hình (còn 1 tay đang khóa)'
               : faceVerified
-                ? 'Bàn tay chính đã rời khung hình — Xòe 5 ngón tay để khóa lại'
+                ? 'Tay điều khiển đã rời khung hình — Đưa tay lên để tiếp tục'
                 : 'Tay đã rời khung hình — Giơ 3 ngón 0.35s để xác nhận lại'
           );
         } else if (ev.type === 'toggleBoard') {

@@ -33,7 +33,6 @@ const INDEX_TIP = 8;
 const MIDDLE_TIP = 12;
 const PINKY_TIP = 20;
 const CONFIRM_HOLD_S = 0.35;
-const OPEN_LOCK_HOLD_S = 0.25;  // hold open 5-finger palm steadily for 0.25s to lock primary hand (eliminates accidental 1-frame triggers)
 const NAV_HOLD_S = 0.45;        // OK (next) & horizontal LIKE (prev) steady hold time
 const NAV_MAX_MOVE = 0.065;     // hand must stay still while holding OK / LIKE so natural gesturing never triggers slide change
 const FIST_HOLD_S = 0.45;
@@ -139,7 +138,7 @@ export class SlideGestureController {
     let eraser = { active: false, x: this._eraserX, y: this._eraserY };
     let zoom = null;
     let badge = faceVerified
-      ? 'Facial Authentication đã xác thực — Xòe 5 ngón tay để khóa tay điều khiển'
+      ? 'Facial Authentication đã xác thực — Đưa tay để điều khiển ngay'
       : 'Giơ 3 ngón (trỏ-giữa-áp út) 0.35s để xác nhận';
     let holdProgress = 0;
     let pose = NONE;
@@ -234,46 +233,16 @@ export class SlideGestureController {
       }
       this.lockedHands = survivingLocked;
 
-      // 2) Lock Hand #1 when an owner hand steadily holds an OPEN 5-finger palm for 0.25s
+      // 2) Auto-confirm Hand #1 immediately for verified owner (with Left/Right handedness lock to prevent jumping)
       if (this.lockedHands.length === 0 && ownerHandCandidates.length > 0) {
-        let openIdx = -1;
-        for (const cand of ownerHandCandidates) {
-          if (usedListIdx.has(cand.idx)) continue;
-          if (classify(list[cand.idx], this.profile) === OPEN) {
-            openIdx = cand.idx;
-            break;
-          }
-        }
-        if (openIdx !== -1) {
-          const c = centers[openIdx];
-          if (this._armingSince === null || (this._armingPos && dist2(c, this._armingPos) > 0.12)) {
-            this._armingSince = t;
-          }
-          this._armingPos = c;
-          armingIndex = openIdx;
-          const held = t - this._armingSince;
-          armingProgress = clamp01(held / OPEN_LOCK_HOLD_S);
-          if (held >= OPEN_LOCK_HOLD_S) {
-            this.lockedHands.push({
-              pos: c,
-              handLabel: list[openIdx]._handLabel || '',
-              lostSince: null,
-            });
-            confirmedIndices.push(openIdx);
-            usedListIdx.add(openIdx);
-            this._armingSince = null;
-            this._armingPos = null;
-            armingIndex = -1;
-            this._navCooldownUntil = t + 0.40;
-            events.push({ type: 'handLocked', count: 1, source: 'open-palm' });
-          }
-        } else {
-          this._armingSince = null;
-          this._armingPos = null;
-        }
-      } else if (this.lockedHands.length === 0) {
-        this._armingSince = null;
-        this._armingPos = null;
+        const firstIdx = ownerHandCandidates[0].idx;
+        this.lockedHands.push({
+          pos: centers[firstIdx],
+          handLabel: list[firstIdx]._handLabel || '',
+          lostSince: null,
+        });
+        confirmedIndices.push(firstIdx);
+        usedListIdx.add(firstIdx);
       }
 
       // 3) Require 3-finger confirmation (index + middle + ring, excluding thumb & pinky) for Hand #2
@@ -400,13 +369,11 @@ export class SlideGestureController {
       this.debouncer.update(NONE);
       this.snap.update(null, t);
       if (armingIndex !== -1) {
-        badge = faceVerified
-          ? `Giữ xòe 5 ngón khóa tay chính... (${Math.round(armingProgress * 100)}%)`
-          : `🤟 Giữ 3 ngón xác nhận tay #1... (${Math.round(armingProgress * 100)}%)`;
+        badge = `🤟 Giữ 3 ngón xác nhận tay #1... (${Math.round(armingProgress * 100)}%)`;
         return { events, laser, peace, pinky, zoom, badge, pose: 'arming', holdProgress: armingProgress, confirmedIndices, armingIndex };
       }
       if (faceVerified) {
-        badge = 'Facial Authentication đã xác thực — Xòe 5 ngón tay hướng về camera để khóa tay chính';
+        badge = 'Facial Authentication đã xác thực — Đưa tay để điều khiển ngay';
       } else {
         badge = list.length > 0
           ? '🔒 Chưa xác nhận — Giơ 3 ngón 0.35s để điều khiển'
